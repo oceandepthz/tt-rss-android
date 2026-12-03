@@ -200,6 +200,11 @@
             android:key="article_javascript_enabled"
             android:summary="@string/article_enable_javascript_summary"
             android:title="@string/article_enable_javascript" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="article_mermaid_enabled"
+            android:summary="@string/article_enable_mermaid_summary"
+            android:title="@string/article_enable_mermaid" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/prefs_opening_links" >
         <ListPreference

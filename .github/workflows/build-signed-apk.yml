@@ -55,6 +55,10 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
+      # ユニットテスト・ErrorProne・Android Lint を実行して品質を検証する
+      - name: Run unit tests and lint
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+
       # 署名済み APK (signed ビルドタイプ) をビルドする
       - name: Build signed APK
         run: |

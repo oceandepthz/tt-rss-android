@@ -316,4 +316,6 @@
     <string name="open_link">リンクを開く</string>
     <string name="open_with_app">アプリで開く</string>
     <string name="prefs_export_settings_summary">パスワードを含むすべての設定をファイルに保存する</string>
+    <string name="article_enable_mermaid">Mermaid 図を描画する</string>
+    <string name="article_enable_mermaid_summary">Mermaid のコードブロックや埋め込みを図として表示します</string>
 </resources>

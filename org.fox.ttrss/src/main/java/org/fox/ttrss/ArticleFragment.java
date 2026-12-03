@@ -3,6 +3,7 @@ package org.fox.ttrss;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -13,9 +14,11 @@ import android.view.ContextMenu.ContextMenuInfo;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebBackForwardList;
-import android.webkit.WebSettings;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebView.HitTestResult;
 import android.webkit.WebViewClient;
@@ -26,7 +29,10 @@ import androidx.preference.PreferenceManager;
 
 import org.fox.ttrss.types.Article;
 import org.fox.ttrss.types.Attachment;
+import org.fox.ttrss.util.MermaidArticleProcessor;
+import org.fox.ttrss.util.MermaidWebViewSupport;
 
+import java.lang.ref.WeakReference;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.text.DateFormat;
@@ -222,7 +228,18 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         m_web = view.findViewById(R.id.article_content);
 
+        final Context appContext = requireContext().getApplicationContext();
+
         m_web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse response = MermaidWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) {
@@ -268,6 +285,31 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         return view;
     }
 
+    /**
+     * Mermaid 図の横スクロール中のみ親 ViewPager2 のスワイプを抑止するための最小限の JS ブリッジ。
+     */
+    private static final class MermaidJsBridge {
+        private final WeakReference<ZoomableNestedScrollWebView> webViewRef;
+
+        MermaidJsBridge(ZoomableNestedScrollWebView webView) {
+            this.webViewRef = new WeakReference<>(webView);
+        }
+
+        @JavascriptInterface
+        public void setHorizontalScrollLocked(boolean locked) {
+            ZoomableNestedScrollWebView webView = webViewRef.get();
+            if (webView != null) {
+                webView.post(() -> {
+                    ZoomableNestedScrollWebView target = webViewRef.get();
+                    if (target != null) {
+                        target.setHorizontalScrollLocked(locked);
+                    }
+                });
+            }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
     protected void renderContent(Bundle savedInstanceState) {
         if (!isAdded() || m_web == null) return;
 
@@ -293,7 +335,23 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         String articleContent = m_article.content;
 
-        ws.setJavaScriptEnabled(m_prefs.getBoolean("article_javascript_enabled", false));
+        boolean mermaidPrefEnabled = m_prefs.getBoolean("article_mermaid_enabled", true);
+        MermaidArticleProcessor.Result mermaidResult = mermaidPrefEnabled
+                ? MermaidArticleProcessor.process(articleContent)
+                : new MermaidArticleProcessor.Result(articleContent == null ? "" : articleContent, false);
+        articleContent = mermaidResult.getHtml();
+        boolean mermaidActive = mermaidResult.hasMermaid();
+
+        boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
+        ws.setJavaScriptEnabled(userJsEnabled || mermaidActive);
+
+        if (mermaidActive && m_web instanceof ZoomableNestedScrollWebView) {
+            m_web.addJavascriptInterface(
+                    new MermaidJsBridge((ZoomableNestedScrollWebView) m_web),
+                    MermaidWebViewSupport.JS_BRIDGE_NAME);
+        } else {
+            m_web.removeJavascriptInterface(MermaidWebViewSupport.JS_BRIDGE_NAME);
+        }
 
         m_web.setBackgroundColor(Color.TRANSPARENT);
 
@@ -306,12 +364,18 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         cssOverride += " blockquote { border-left: 5px solid gray; padding-left: 10px; margin-left: 0; margin-right: 0; }";
 
+        if (mermaidActive) {
+            cssOverride += " " + MermaidWebViewSupport.getMermaidCss();
+        }
+
         ws.setDefaultFontSize(m_articleFontSize);
 
         int margin8dp = CommonActivity.dpToPx(getContext(), 8);
+        String cspMetaTag = mermaidActive ? MermaidWebViewSupport.buildCspMetaTag(userJsEnabled) : "";
 
         StringBuilder content = new StringBuilder("<html>" +
                 "<head>" +
+                cspMetaTag +
                 "<meta content=\"text/html; charset=utf-8\" http-equiv=\"content-type\">" +
                 "<meta name=\"viewport\" content=\"width=device-width\" />" +
                 "<style type=\"text/css\">" +
@@ -350,6 +414,12 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                     }
                 }
             }
+        }
+
+        if (mermaidActive) {
+            boolean isDarkMode = (getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            content.append(MermaidWebViewSupport.buildScriptTags(isDarkMode));
         }
 
         content.append("</body></html>");

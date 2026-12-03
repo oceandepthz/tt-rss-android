@@ -3,6 +3,7 @@ package org.fox.ttrss;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
+import android.view.ViewParent;
 
 import com.telefonica.nestedscrollwebview.NestedScrollWebView;
 
@@ -14,6 +15,7 @@ public class ZoomableNestedScrollWebView extends NestedScrollWebView {
     private float m_scale = 1f;
     private float m_baseScale = 0f;
     private boolean m_skipping = false;
+    private boolean m_horizontalScrollLocked = false;
 
     public ZoomableNestedScrollWebView(Context context) {
         super(context);
@@ -40,6 +42,28 @@ public class ZoomableNestedScrollWebView extends NestedScrollWebView {
     public void resetBaseScale() {
         m_baseScale = 0f;
         m_scale = 1f;
+    }
+
+    /**
+     * Mermaid 図の横スクロール中に親 ViewPager2 へ横スワイプが奪われないようロック状態を切り替える。
+     */
+    public void setHorizontalScrollLocked(boolean locked) {
+        m_horizontalScrollLocked = locked;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (m_horizontalScrollLocked) {
+            ViewParent parent = getParent();
+            if (parent != null) {
+                parent.requestDisallowInterceptTouchEvent(true);
+            }
+        }
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            m_horizontalScrollLocked = false;
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     @Override
