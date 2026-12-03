@@ -1,3 +1,4 @@
+# 個人利用向けの署名済み APK (signed) をビルドするワークフロー
 name: Build Signed APK
 
 on:
