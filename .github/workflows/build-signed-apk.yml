@@ -13,6 +13,14 @@ on:
         description: 'Release 用タグ名（空欄時は vYY.MM-<短縮SHA> を自動設定）'
         type: string
         default: ''
+      release_title:
+        description: 'Release タイトルの補足（例: Mermaid 対応版。空欄時はタグ名のみ）'
+        type: string
+        default: ''
+      release_notes:
+        description: '変更内容（空欄時はタグ注釈または前回タグからのコミット履歴を自動記載）'
+        type: string
+        default: ''
   # master ブランチへの push および v* タグの push 時に実行する
   # （GitHub Actions 仕様により tags 発火と paths-ignore は両立しないため paths-ignore は指定しない）
   push:
@@ -32,9 +40,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # ソースコードのチェックアウト
+      # ソースコードのチェックアウト（前回タグとの差分取得のため全履歴を取得）
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       # ビルドに必要な JDK 21 のセットアップ
       - name: Set up Java
@@ -103,13 +113,15 @@ jobs:
           path: ${{ steps.verify_apk.outputs.apk_path }}
           archive: false
 
-      # タグ push または手動指定時のみ GitHub Release を作成し、署名済み APK を添付する
+      # タグ push または手動指定時のみ GitHub Release を作成し、日本語フォーマットのノートと署名済み APK を添付する
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
         env:
           GH_TOKEN: ${{ github.token }}
           APK_PATH: ${{ steps.verify_apk.outputs.apk_path }}
           INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_TITLE: ${{ inputs.release_title }}
+          INPUT_NOTES: ${{ inputs.release_notes }}
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF_NAME}"
@@ -121,13 +133,50 @@ jobs:
             TAG_NAME="v${YM}-${SHORT_SHA}"
           fi
 
+          if [ -n "${INPUT_TITLE}" ]; then
+            RELEASE_TITLE="${TAG_NAME} (${INPUT_TITLE})"
+          else
+            RELEASE_TITLE="${TAG_NAME}"
+          fi
+
+          # 変更内容の決定: 1) 手動入力 2) 注釈付きタグの本文 3) 前回タグからのコミット履歴
+          CHANGES_BODY=""
+          if [ -n "${INPUT_NOTES}" ]; then
+            CHANGES_BODY="${INPUT_NOTES}"
+          elif [ "$(git for-each-ref --format='%(objecttype)' "refs/tags/${TAG_NAME}")" = "tag" ]; then
+            CHANGES_BODY="$(git tag -l --format='%(contents)' "${TAG_NAME}" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+          fi
+
+          if [ -z "${CHANGES_BODY}" ]; then
+            PREV_TAG=$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_SHA}^" 2>/dev/null || true)
+            if [ -n "${PREV_TAG}" ]; then
+              CHANGES_BODY=$(git log --no-merges --pretty=format:'- %s (%h)' "${PREV_TAG}..${GITHUB_SHA}")
+            fi
+          fi
+
+          if [ -z "${CHANGES_BODY}" ]; then
+            CHANGES_BODY=$(git log -n 1 --pretty=format:'- %s (%h)' "${GITHUB_SHA}")
+          fi
+
+          APK_SHA256=$(sha256sum "${APK_PATH}" | awk '{print $1}')
+          NOTES_FILE="${RUNNER_TEMP}/release_notes.md"
+          {
+            printf '%s\n\n' "## 変更内容"
+            printf '%s\n\n' "${CHANGES_BODY}"
+            printf '%s\n\n' "## 検証情報"
+            printf '%s\n' '- ビルド種別: `signed`（`org.fox.ttrss` / APK Signature Scheme v2）'
+            printf '%s\n' "- 対象コミット: \`${GITHUB_SHA}\`"
+            printf '%s\n' "- SHA-256: \`${APK_SHA256}\`"
+          } > "${NOTES_FILE}"
+
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
             gh release upload "${TAG_NAME}" "${APK_PATH}" --clobber
+            gh release edit "${TAG_NAME}" --title "${RELEASE_TITLE}" --notes-file "${NOTES_FILE}"
           else
             gh release create "${TAG_NAME}" "${APK_PATH}" \
               --target "${GITHUB_SHA}" \
-              --title "${TAG_NAME}" \
-              --generate-notes
+              --title "${RELEASE_TITLE}" \
+              --notes-file "${NOTES_FILE}"
           fi
 
       # 一時配置した Keystore ファイルを確実に削除する
