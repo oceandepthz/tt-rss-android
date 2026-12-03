@@ -2,19 +2,26 @@
 name: Build Signed APK
 
 on:
-  # 任意のタイミングで手動ビルドを実行できるようにする
+  # 任意のタイミングで手動ビルド（必要に応じて Release 作成も）を実行できるようにする
   workflow_dispatch:
-  # master ブランチへのソースコード変更時に自動ビルドを実行する
+    inputs:
+      create_release:
+        description: 'GitHub Release を作成して署名済み APK を添付する'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Release 用タグ名（空欄時は vYY.MM-<短縮SHA> を自動設定）'
+        type: string
+        default: ''
+  # master ブランチへの push および v* タグの push 時に実行する
+  # （GitHub Actions 仕様により tags 発火と paths-ignore は両立しないため paths-ignore は指定しない）
   push:
     branches: [master]
-    paths-ignore:
-      - '.github/**'
-      - 'utils/**'
-      - '.*'
-      - '*.md'
+    tags:
+      - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-signed-apk-${{ github.ref }}
@@ -74,6 +81,7 @@ jobs:
 
       # 生成された APK の署名を検証し、ビルド番号とコミットハッシュ付きファイル名に変更する
       - name: Verify and rename signed APK
+        id: verify_apk
         run: |
           APK_PATH="org.fox.ttrss/build/outputs/apk/signed/org.fox.ttrss-signed.apk"
           if [ ! -f "${APK_PATH}" ]; then
@@ -83,16 +91,44 @@ jobs:
           fi
           BUILD_TOOLS_DIR=$(ls -1d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)
           "${BUILD_TOOLS_DIR}/apksigner" verify --verbose --print-certs "${APK_PATH}"
-          mv "${APK_PATH}" \
-            "org.fox.ttrss/build/outputs/apk/signed/org.fox.ttrss-signed-${{ github.run_number }}-${{ github.sha }}.apk"
+          APK_FINAL_PATH="org.fox.ttrss/build/outputs/apk/signed/org.fox.ttrss-signed-${{ github.run_number }}-${{ github.sha }}.apk"
+          mv "${APK_PATH}" "${APK_FINAL_PATH}"
+          echo "apk_path=${APK_FINAL_PATH}" >> "${GITHUB_OUTPUT}"
 
       # ビルド成果物の APK をアーティファクトとしてアップロードする
       - name: Upload signed APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-apk-${{ github.run_number }}
-          path: org.fox.ttrss/build/outputs/apk/signed/org.fox.ttrss-signed-${{ github.run_number }}-${{ github.sha }}.apk
+          path: ${{ steps.verify_apk.outputs.apk_path }}
           archive: false
+
+      # タグ push または手動指定時のみ GitHub Release を作成し、署名済み APK を添付する
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ steps.verify_apk.outputs.apk_path }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            TAG_NAME="${INPUT_TAG}"
+          else
+            SHORT_SHA=$(git rev-parse --short HEAD)
+            YM=$(date -u +%y.%m)
+            TAG_NAME="v${YM}-${SHORT_SHA}"
+          fi
+
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" "${APK_PATH}" --clobber
+          else
+            gh release create "${TAG_NAME}" "${APK_PATH}" \
+              --target "${GITHUB_SHA}" \
+              --title "${TAG_NAME}" \
+              --generate-notes
+          fi
 
       # 一時配置した Keystore ファイルを確実に削除する
       - name: Clean up release keystore
