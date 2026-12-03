@@ -98,11 +98,16 @@ public final class MermaidWebViewSupport {
     }
 
     /**
-     * Mermaid 図表用の CSS スタイルを返す（原寸維持・横スクロール・両端揃えの打ち消し）。
+     * Mermaid 図表用の CSS スタイルを返す（記事内全体フィット・両端揃えの打ち消し・拡大ボタン配置）。
      */
     public static String getMermaidCss() {
-        return ".fm-mermaid { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; text-align: initial; margin: 0.75em 0; } "
-                + ".fm-mermaid svg { display: block; max-width: none !important; }";
+        return ".fm-mermaid { position: relative; max-width: 100%; overflow-x: auto; "
+                + "-webkit-overflow-scrolling: touch; text-align: initial; margin: 0.75em 0; cursor: zoom-in; } "
+                + ".fm-mermaid svg { display: block; max-width: 100%; height: auto; margin: 0 auto; } "
+                + ".fm-mermaid-zoom-btn { position: absolute; top: 4px; right: 4px; z-index: 1; "
+                + "padding: 3px 7px; border: 1px solid rgba(128,128,128,0.35); border-radius: 6px; "
+                + "background: rgba(128,128,128,0.18); color: inherit; font-size: 13px; "
+                + "line-height: 1.2; cursor: pointer; }";
     }
 
     /**

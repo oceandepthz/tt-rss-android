@@ -1,6 +1,6 @@
 /**
  * Android WebView 向けの Mermaid 図表描画スクリプト。
- * PC 版 tt-rss プラグイン (ttrss_plugin-af_feedmod/init.js) の描画仕様に準拠する。
+ * 記事本文内ではデフォルトで全体表示（画面幅フィット）し、タップ／拡大ボタンで全画面ビューアを開く。
  */
 (function () {
 	"use strict";
@@ -8,11 +8,12 @@
 	var seq = 0;
 
 	/**
-	 * Mermaid 既定の useMaxWidth: true による横長図の縮小を解除し、原寸サイズを適用する。
+	 * 記事本文内の Mermaid SVG を画面幅に収まる全体表示サイズへ調整する。
+	 * 画面幅より小さい図は原寸を超えないよう maxWidth を設定し、大きい図は比率を保って縮小表示する。
 	 *
 	 * @param {Element} container 図を格納した div.fm-mermaid 要素
 	 */
-	function applyMermaidNaturalSize(container) {
+	function applyMermaidFitSize(container) {
 		var svg = container && container.querySelector ? container.querySelector("svg") : null;
 		if (!svg) {
 			return;
@@ -30,9 +31,9 @@
 						svg.setAttribute("width", String(vbW));
 						svg.setAttribute("height", String(vbH));
 						if (svg.style) {
-							svg.style.width = vbW + "px";
-							svg.style.height = vbH + "px";
-							svg.style.maxWidth = "none";
+							svg.style.width = "100%";
+							svg.style.maxWidth = vbW + "px";
+							svg.style.height = "auto";
 						}
 						return;
 					}
@@ -55,8 +56,9 @@
 			if (isFinite(maxW) && maxW > 0) {
 				svg.setAttribute("width", String(maxW));
 				if (svg.style) {
-					svg.style.width = maxW + "px";
-					svg.style.maxWidth = "none";
+					svg.style.width = "100%";
+					svg.style.maxWidth = maxW + "px";
+					svg.style.height = "auto";
 				}
 			}
 		}
@@ -99,6 +101,52 @@
 		};
 		container.addEventListener("touchend", unlock, { passive: true });
 		container.addEventListener("touchcancel", unlock, { passive: true });
+	}
+
+	/**
+	 * 図のタップおよび右上拡大ボタンから、全画面ピンチズームダイアログを起動できるようにする。
+	 *
+	 * @param {Element} container div.fm-mermaid コンテナ要素
+	 * @param {string} rawSvg mermaid.render() が返した元の SVG 文字列
+	 */
+	function attachFullscreenTrigger(container, rawSvg) {
+		var bridge = typeof window !== "undefined" ? window.TtrssMermaidBridge : null;
+		if (!bridge || typeof bridge.openFullscreen !== "function") {
+			return;
+		}
+		if (!container || !rawSvg) {
+			return;
+		}
+
+		if (typeof document !== "undefined" && typeof document.createElement === "function") {
+			var btn = document.createElement("button");
+			btn.setAttribute("type", "button");
+			btn.className = "fm-mermaid-zoom-btn";
+			btn.setAttribute("aria-label", "拡大表示");
+			btn.textContent = "⤢";
+			if (typeof btn.addEventListener === "function") {
+				btn.addEventListener("click", function (e) {
+					if (e && typeof e.stopPropagation === "function") {
+						e.stopPropagation();
+					}
+					bridge.openFullscreen(rawSvg);
+				});
+			}
+			if (typeof container.appendChild === "function") {
+				container.appendChild(btn);
+			}
+		}
+
+		if (typeof container.addEventListener === "function") {
+			container.addEventListener("click", function (e) {
+				var target = e && e.target ? e.target : null;
+				var link = target && typeof target.closest === "function" ? target.closest("a") : null;
+				if (link) {
+					return;
+				}
+				bridge.openFullscreen(rawSvg);
+			});
+		}
 	}
 
 	/**
@@ -148,11 +196,13 @@
 						return;
 					}
 
+					var rawSvg = res && res.svg ? String(res.svg) : "";
 					var container = document.createElement("div");
 					container.className = "fm-mermaid";
-					container.innerHTML = res && res.svg ? res.svg : "";
-					applyMermaidNaturalSize(container);
+					container.innerHTML = rawSvg;
+					applyMermaidFitSize(container);
 					attachHorizontalScrollGuard(container);
+					attachFullscreenTrigger(container, rawSvg);
 
 					if (typeof replaceTarget.replaceWith === "function") {
 						replaceTarget.replaceWith(container);
@@ -171,7 +221,8 @@
 	var testHost = typeof globalThis !== "undefined" ? globalThis : (typeof window !== "undefined" ? window : null);
 	if (testHost) {
 		testHost.__ttrssMermaidTest = {
-			applyMermaidNaturalSize: applyMermaidNaturalSize,
+			applyMermaidFitSize: applyMermaidFitSize,
+			attachFullscreenTrigger: attachFullscreenTrigger,
 			renderMermaidBlocks: renderMermaidBlocks,
 			resolveTheme: resolveTheme,
 			attachHorizontalScrollGuard: attachHorizontalScrollGuard

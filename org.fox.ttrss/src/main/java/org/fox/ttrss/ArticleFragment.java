@@ -1,6 +1,7 @@
 package org.fox.ttrss;
 
 import android.annotation.SuppressLint;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -30,6 +31,7 @@ import androidx.preference.PreferenceManager;
 import org.fox.ttrss.types.Article;
 import org.fox.ttrss.types.Attachment;
 import org.fox.ttrss.util.MermaidArticleProcessor;
+import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
 
 import java.lang.ref.WeakReference;
@@ -49,6 +51,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     protected Article m_article;
     private DetailActivity m_activity;
     private WebView m_web;
+    private Dialog m_mermaidFullscreenDialog;
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -286,27 +289,49 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     }
 
     /**
-     * Mermaid 図の横スクロール中のみ親 ViewPager2 のスワイプを抑止するための最小限の JS ブリッジ。
+     * Mermaid 図の横スクロール抑止および全画面ズーム表示を起動するための最小限の JS ブリッジ。
      */
     private static final class MermaidJsBridge {
-        private final WeakReference<ZoomableNestedScrollWebView> webViewRef;
+        private final WeakReference<WebView> webViewRef;
+        private final WeakReference<ArticleFragment> fragmentRef;
 
-        MermaidJsBridge(ZoomableNestedScrollWebView webView) {
+        MermaidJsBridge(WebView webView, ArticleFragment fragment) {
             this.webViewRef = new WeakReference<>(webView);
+            this.fragmentRef = new WeakReference<>(fragment);
         }
 
         @JavascriptInterface
         public void setHorizontalScrollLocked(boolean locked) {
-            ZoomableNestedScrollWebView webView = webViewRef.get();
+            WebView webView = webViewRef.get();
             if (webView != null) {
                 webView.post(() -> {
-                    ZoomableNestedScrollWebView target = webViewRef.get();
-                    if (target != null) {
-                        target.setHorizontalScrollLocked(locked);
+                    WebView target = webViewRef.get();
+                    if (target instanceof ZoomableNestedScrollWebView) {
+                        ((ZoomableNestedScrollWebView) target).setHorizontalScrollLocked(locked);
                     }
                 });
             }
         }
+
+        @JavascriptInterface
+        public void openFullscreen(String svgMarkup) {
+            WebView webView = webViewRef.get();
+            if (webView != null) {
+                webView.post(() -> {
+                    ArticleFragment fragment = fragmentRef.get();
+                    if (fragment != null && fragment.isAdded()) {
+                        fragment.showMermaidFullscreen(svgMarkup);
+                    }
+                });
+            }
+        }
+    }
+
+    private void showMermaidFullscreen(String svgMarkup) {
+        if (m_mermaidFullscreenDialog != null && m_mermaidFullscreenDialog.isShowing()) {
+            m_mermaidFullscreenDialog.dismiss();
+        }
+        m_mermaidFullscreenDialog = MermaidFullscreenDialog.show(getActivity(), svgMarkup);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -345,9 +370,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
         ws.setJavaScriptEnabled(userJsEnabled || mermaidActive);
 
-        if (mermaidActive && m_web instanceof ZoomableNestedScrollWebView) {
+        if (mermaidActive) {
             m_web.addJavascriptInterface(
-                    new MermaidJsBridge((ZoomableNestedScrollWebView) m_web),
+                    new MermaidJsBridge(m_web, this),
                     MermaidWebViewSupport.JS_BRIDGE_NAME);
         } else {
             m_web.removeJavascriptInterface(MermaidWebViewSupport.JS_BRIDGE_NAME);
@@ -472,6 +497,16 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         m_prefs = PreferenceManager.getDefaultSharedPreferences(getActivity().getApplicationContext());
         m_activity = (DetailActivity) context;
 
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (m_mermaidFullscreenDialog != null && m_mermaidFullscreenDialog.isShowing()) {
+            m_mermaidFullscreenDialog.dismiss();
+        }
+        m_mermaidFullscreenDialog = null;
+
+        super.onDestroyView();
     }
 
     @Override

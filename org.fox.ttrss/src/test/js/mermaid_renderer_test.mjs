@@ -162,17 +162,33 @@ class MockElement {
         this.listeners.get(type).push(fn);
     }
 
-    dispatchEvent(type) {
+    dispatchEvent(type, eventObj = {}) {
+        const ev = {
+            target: this,
+            propagationStopped: false,
+            stopPropagation() {
+                this.propagationStopped = true;
+            },
+            ...eventObj,
+        };
         const fns = this.listeners.get(type) || [];
         for (const fn of fns) {
-            fn();
+            fn(ev);
         }
+        if (type === 'click' && !ev.propagationStopped && this.parentNode) {
+            this.parentNode.dispatchEvent(type, ev);
+        }
+        return ev;
     }
 }
 
 function matchesSelector(el, selector) {
     if (selector === 'svg') return el.tagName === 'svg';
     if (selector === 'pre') return el.tagName === 'pre';
+    if (selector === 'a') return el.tagName === 'a';
+    if (selector === 'button.fm-mermaid-zoom-btn' || selector === '.fm-mermaid-zoom-btn') {
+        return el.hasClass('fm-mermaid-zoom-btn');
+    }
     if (selector === 'code.language-mermaid') {
         return el.tagName === 'code' && el.hasClass('language-mermaid');
     }
@@ -183,6 +199,7 @@ function createHarness(themeAttr = 'default') {
     const warnings = [];
     const initCalls = [];
     const bridgeCalls = [];
+    const fullscreenCalls = [];
     let renderHandler = async (id) => ({
         svg: `<svg id="${id}" width="100%" viewBox="0 0 100 100"></svg>`,
     });
@@ -212,6 +229,7 @@ function createHarness(themeAttr = 'default') {
     };
     sandbox.TtrssMermaidBridge = {
         setHorizontalScrollLocked: (locked) => bridgeCalls.push(locked),
+        openFullscreen: (svg) => fullscreenCalls.push(svg),
     };
 
     vm.runInNewContext(rendererJsSource, sandbox, { filename: 'mermaid-renderer.js' });
@@ -223,6 +241,7 @@ function createHarness(themeAttr = 'default') {
         warnings,
         initCalls,
         bridgeCalls,
+        fullscreenCalls,
         setRenderHandler: (fn) => { renderHandler = fn; },
     };
 }
@@ -242,16 +261,15 @@ async function flushPromises() {
     }
 }
 
-// 2. viewBox による原寸適用と mermaid.initialize の 1 回のみ実行・テーマ反映
+// 2. viewBox による記事内フィット全体表示・mermaid.initialize の 1 回のみ実行・テーマ反映
 {
     const h = createHarness('dark');
     assert.equal(h.api.resolveTheme(), 'dark');
 
     const row = new MockElement('div');
     appendMermaidBlock(row, 'flowchart LR\nA-->B');
-    h.setRenderHandler(async (id) => ({
-        svg: `<svg id="${id}" width="100%" viewBox="0 0 1080 420.5" style="max-width: 1080px;"></svg>`,
-    }));
+    const rawSvg = '<svg id="fm-1" width="100%" viewBox="0 0 1080 420.5" style="max-width: 1080px;"><rect /></svg>';
+    h.setRenderHandler(async () => ({ svg: rawSvg }));
 
     h.api.renderMermaidBlocks(row, h.api.resolveTheme());
     await flushPromises();
@@ -261,13 +279,27 @@ async function flushPromises() {
     assert.equal(h.initCalls[0].securityLevel, 'strict');
     assert.equal(h.initCalls[0].startOnLoad, false);
 
-    const svg = row.children[0].querySelector('svg');
-    assert.equal(row.children[0].className, 'fm-mermaid');
+    const container = row.children[0];
+    const svg = container.querySelector('svg');
+    assert.equal(container.className, 'fm-mermaid');
     assert.equal(svg.getAttribute('width'), '1080');
     assert.equal(svg.getAttribute('height'), '420.5');
-    assert.equal(svg.style.width, '1080px');
-    assert.equal(svg.style.height, '420.5px');
-    assert.equal(svg.style.maxWidth, 'none');
+    assert.equal(svg.style.width, '100%');
+    assert.equal(svg.style.maxWidth, '1080px');
+    assert.equal(svg.style.height, 'auto');
+
+    // 拡大ボタンの生成とクリック、コンテナクリックで生の SVG が渡されること（1 回ずつ発火）
+    const zoomBtn = container.querySelector('.fm-mermaid-zoom-btn');
+    assert.ok(zoomBtn, '拡大ボタンが生成されるべき');
+    zoomBtn.dispatchEvent('click');
+    container.dispatchEvent('click', { target: svg });
+    assert.deepEqual(h.fullscreenCalls, [rawSvg, rawSvg]);
+
+    // 図内リンクのクリックでは全画面を起動しないこと
+    const linkEl = new MockElement('a');
+    svg.appendChild(linkEl);
+    linkEl.dispatchEvent('click');
+    assert.equal(h.fullscreenCalls.length, 2);
 }
 
 // 3. viewBox なし + style.max-width フォールバックで他スタイルが保持されること
@@ -287,8 +319,9 @@ async function flushPromises() {
     assert.equal(h.initCalls[0].theme, 'default');
     const svg = row.children[0].querySelector('svg');
     assert.equal(svg.getAttribute('width'), '960');
-    assert.equal(svg.style.width, '960px');
-    assert.equal(svg.style.maxWidth, 'none');
+    assert.equal(svg.style.width, '100%');
+    assert.equal(svg.style.maxWidth, '960px');
+    assert.equal(svg.style.height, 'auto');
     assert.equal(svg.style.backgroundColor, 'rgb(255, 255, 255)');
 }
 

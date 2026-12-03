@@ -7,6 +7,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.fox.ttrss.util.MermaidArticleProcessor;
+import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -166,5 +167,38 @@ public class MermaidArticleProcessorTest {
 
         String lightScripts = MermaidWebViewSupport.buildScriptTags(false);
         assertTrue(lightScripts.contains("data-mermaid-theme=\"default\""));
+
+        String css = MermaidWebViewSupport.getMermaidCss();
+        assertTrue(css.contains("max-width: 100%"));
+        assertTrue(css.contains(".fm-mermaid-zoom-btn"));
+    }
+
+    @Test
+    public void fullscreenDialogExtractsValidViewBoxDimensions() {
+        double[] dims = MermaidFullscreenDialog.extractSvgDimensions(
+                "<svg id=\"fm-1\" viewBox=\"0, 0, 1280.5, 420\"><g /></svg>");
+        assertTrue(dims != null);
+        assertEquals(1280.5, dims[0], 0.001);
+        assertEquals(420.0, dims[1], 0.001);
+
+        assertNull(MermaidFullscreenDialog.extractSvgDimensions("<svg viewBox=\"0 0 0 100\"></svg>"));
+        assertNull(MermaidFullscreenDialog.extractSvgDimensions("<svg width=\"100%\"></svg>"));
+        assertNull(MermaidFullscreenDialog.extractSvgDimensions(null));
+    }
+
+    @Test
+    public void fullscreenDialogBuildsIsolatedHtmlPreservingSvgCase() {
+        String largeSvg = "<svg id=\"fm-wide\" viewBox=\"0 0 1080 500\"><foreignObject><span>Label</span></foreignObject></svg>";
+        String largeHtml = MermaidFullscreenDialog.buildFullscreenHtml(largeSvg, "#111111", "#EEEEEE");
+        assertTrue(largeHtml.contains("default-src 'none'"));
+        assertTrue(largeHtml.contains("width=1112"));
+        assertTrue(largeHtml.contains("width: 1080px; height: 500px;"));
+        assertTrue(largeHtml.contains("viewBox=\"0 0 1080 500\""));
+        assertTrue(largeHtml.contains("<foreignObject>"));
+
+        String smallSvg = "<svg id=\"fm-small\" viewBox=\"0 0 240 120\"></svg>";
+        String smallHtml = MermaidFullscreenDialog.buildFullscreenHtml(smallSvg, "#FFFFFF", "#000000");
+        assertTrue(smallHtml.contains("width=device-width"));
+        assertTrue(smallHtml.contains("width: 240px; height: 120px;"));
     }
 }

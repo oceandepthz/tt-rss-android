@@ -318,4 +318,6 @@
     <string name="prefs_export_settings_summary">パスワードを含むすべての設定をファイルに保存する</string>
     <string name="article_enable_mermaid">Mermaid 図を描画する</string>
     <string name="article_enable_mermaid_summary">Mermaid のコードブロックや埋め込みを図として表示します</string>
+    <string name="mermaid_viewer_title">Mermaid 図</string>
+    <string name="mermaid_viewer_reset">表示をリセット</string>
 </resources>

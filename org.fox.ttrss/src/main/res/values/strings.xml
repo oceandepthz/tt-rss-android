@@ -322,6 +322,8 @@
     <string name="article_enable_javascript_summary">Some iframe-based video players require JavaScript, enable with caution</string>
     <string name="article_enable_mermaid">Render Mermaid diagrams</string>
     <string name="article_enable_mermaid_summary">Render Mermaid code blocks and embeds as diagrams</string>
+    <string name="mermaid_viewer_title">Mermaid diagram</string>
+    <string name="mermaid_viewer_reset">Reset zoom</string>
     <string name="prefs_backup">Backup</string>
     <string name="prefs_export_settings">Export settings</string>
     <string name="prefs_export_settings_summary">Save all settings, including passwords, to a file</string>
