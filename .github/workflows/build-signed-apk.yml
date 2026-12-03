@@ -133,18 +133,30 @@ jobs:
             TAG_NAME="v${YM}-${SHORT_SHA}"
           fi
 
+          # 注釈付きタグの場合は 1 行目をタイトル補足、2 段落目以降を変更内容として抽出する
+          TAG_SUBJECT=""
+          TAG_BODY=""
+          if [ "$(git for-each-ref --format='%(objecttype)' "refs/tags/${TAG_NAME}")" = "tag" ]; then
+            TAG_SUBJECT=$(git tag -l --format='%(contents:subject)' "${TAG_NAME}")
+            TAG_BODY=$(git tag -l --format='%(contents:body)' "${TAG_NAME}" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+          fi
+
           if [ -n "${INPUT_TITLE}" ]; then
             RELEASE_TITLE="${TAG_NAME} (${INPUT_TITLE})"
+          elif [ -n "${TAG_SUBJECT}" ] && [[ "${TAG_SUBJECT}" != "- "* ]]; then
+            RELEASE_TITLE="${TAG_NAME} (${TAG_SUBJECT})"
           else
             RELEASE_TITLE="${TAG_NAME}"
           fi
 
-          # 変更内容の決定: 1) 手動入力 2) 注釈付きタグの本文 3) 前回タグからのコミット履歴
+          # 変更内容の決定: 1) 手動入力 2) 注釈付きタグの本文 3) 1行目が箇条書きのタグ 4) 前回タグからのコミット履歴
           CHANGES_BODY=""
           if [ -n "${INPUT_NOTES}" ]; then
             CHANGES_BODY="${INPUT_NOTES}"
-          elif [ "$(git for-each-ref --format='%(objecttype)' "refs/tags/${TAG_NAME}")" = "tag" ]; then
-            CHANGES_BODY="$(git tag -l --format='%(contents)' "${TAG_NAME}" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+          elif [ -n "${TAG_BODY}" ]; then
+            CHANGES_BODY="${TAG_BODY}"
+          elif [ -n "${TAG_SUBJECT}" ] && [[ "${TAG_SUBJECT}" == "- "* ]]; then
+            CHANGES_BODY="${TAG_SUBJECT}"
           fi
 
           if [ -z "${CHANGES_BODY}" ]; then
