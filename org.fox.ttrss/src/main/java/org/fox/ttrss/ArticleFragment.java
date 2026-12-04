@@ -30,6 +30,7 @@ import androidx.preference.PreferenceManager;
 
 import org.fox.ttrss.types.Article;
 import org.fox.ttrss.types.Attachment;
+import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
@@ -240,6 +241,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = GigaViewerWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
                 return super.shouldInterceptRequest(view, request);
             }
 
@@ -367,8 +372,14 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         articleContent = mermaidResult.getHtml();
         boolean mermaidActive = mermaidResult.hasMermaid();
 
+        GigaViewerWebViewSupport.Detection gigaViewerDetection =
+                GigaViewerWebViewSupport.detect(articleContent);
+        boolean gigaViewerEpisode = gigaViewerDetection.hasEpisodeMarkup();
+        boolean gigaViewerScrambleActive = gigaViewerDetection.hasBakuScramble();
+
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        ws.setJavaScriptEnabled(userJsEnabled || mermaidActive);
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive;
+        ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive) {
             m_web.addJavascriptInterface(
@@ -392,11 +403,14 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (mermaidActive) {
             cssOverride += " " + MermaidWebViewSupport.getMermaidCss();
         }
+        if (gigaViewerEpisode || gigaViewerScrambleActive) {
+            cssOverride += " " + GigaViewerWebViewSupport.getGigaViewerCss();
+        }
 
         ws.setDefaultFontSize(m_articleFontSize);
 
         int margin8dp = CommonActivity.dpToPx(getContext(), 8);
-        String cspMetaTag = mermaidActive ? MermaidWebViewSupport.buildCspMetaTag(userJsEnabled) : "";
+        String cspMetaTag = internalJsActive ? MermaidWebViewSupport.buildCspMetaTag(userJsEnabled) : "";
 
         StringBuilder content = new StringBuilder("<html>" +
                 "<head>" +
@@ -445,6 +459,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             boolean isDarkMode = (getResources().getConfiguration().uiMode
                     & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
             content.append(MermaidWebViewSupport.buildScriptTags(isDarkMode));
+        }
+        if (gigaViewerScrambleActive) {
+            content.append(GigaViewerWebViewSupport.buildScriptTag());
         }
 
         content.append("</body></html>");
