@@ -30,6 +30,7 @@ import androidx.preference.PreferenceManager;
 
 import org.fox.ttrss.types.Article;
 import org.fox.ttrss.types.Attachment;
+import org.fox.ttrss.util.ArticleImageWebViewSupport;
 import org.fox.ttrss.util.ArticleVideoWebChromeClient;
 import org.fox.ttrss.util.ArticleVideoWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
@@ -439,6 +440,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 "img, video, iframe { max-width : 100%; width : auto; height : auto; }" +
                 "img, video { object-fit : contain }" +
                 " table { width : 100%; }" +
+                " " + ArticleImageWebViewSupport.buildImageCss(margin8dp) + " " +
                 cssOverride +
                 "</style>" +
                 "</head>" +
