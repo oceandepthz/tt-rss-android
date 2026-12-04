@@ -39,5 +39,5 @@
 
 - **`master` への直接 push 禁止（PR 経由必須）**: デフォルトブランチの `master` は GitHub の Repository Ruleset で保護されています（オーナー含め直 push・削除・強制 push 不可）。変更は必ず作業ブランチ（例: `feat/...`, `fix/...`, `chore/...`）を作成して `origin` へ push し、Pull Request 経由で `master` へマージしてください。
 - 署名済み APK のビルドおよび GitHub Release 公開はすべて `.github/workflows/build-signed-apk.yml` に任せます。ローカルで `gh release create` や手動の署名ビルドを行わないでください。
-- 新しいリリースを作成する場合は、必ず `.agents/skills/releasing-signed-apk/SKILL.md`（`releasing-signed-apk` スキル）の手順に従い、2 段落形式の注釈付きタグ（`git tag -a v<YY.MM>-<短縮SHA>`）を作成して `origin` へ push してください。
+- 新しいリリースを作成する場合は、必ず `.agents/skills/releasing-signed-apk/SKILL.md`（`releasing-signed-apk` スキル）の手順に従い、2 段落形式の注釈付きタグ（`git tag -a v<YY>.<M>.<月内連番>`、例: `v26.12.1`）を作成して `origin` へ push してください。
 - `master` や既存リリース用タグの履歴書き換え・強制 push は禁止です。
