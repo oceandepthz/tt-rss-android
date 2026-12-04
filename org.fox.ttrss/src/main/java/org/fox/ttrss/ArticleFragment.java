@@ -30,6 +30,8 @@ import androidx.preference.PreferenceManager;
 
 import org.fox.ttrss.types.Article;
 import org.fox.ttrss.types.Attachment;
+import org.fox.ttrss.util.ArticleVideoWebChromeClient;
+import org.fox.ttrss.util.ArticleVideoWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
@@ -52,6 +54,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     protected Article m_article;
     private DetailActivity m_activity;
     private WebView m_web;
+    private ArticleVideoWebChromeClient m_webChromeClient;
     private Dialog m_mermaidFullscreenDialog;
     //protected View m_fab;
     protected int m_articleFontSize;
@@ -275,6 +278,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             }
         });
 
+        m_webChromeClient = new ArticleVideoWebChromeClient(this);
+        m_web.setWebChromeClient(m_webChromeClient);
+
         m_web.setOnLongClickListener(v -> {
             HitTestResult result = ((WebView) v).getHitTestResult();
 
@@ -377,6 +383,11 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean gigaViewerEpisode = gigaViewerDetection.hasEpisodeMarkup();
         boolean gigaViewerScrambleActive = gigaViewerDetection.hasBakuScramble();
 
+        ArticleVideoWebViewSupport.Result videoResult =
+                ArticleVideoWebViewSupport.process(articleContent);
+        articleContent = videoResult.getHtml();
+        boolean hasVideo = videoResult.hasVideo();
+
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
         boolean internalJsActive = mermaidActive || gigaViewerScrambleActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
@@ -406,15 +417,20 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (gigaViewerEpisode || gigaViewerScrambleActive) {
             cssOverride += " " + GigaViewerWebViewSupport.getGigaViewerCss();
         }
+        if (hasVideo) {
+            cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
+        }
 
         ws.setDefaultFontSize(m_articleFontSize);
 
         int margin8dp = CommonActivity.dpToPx(getContext(), 8);
         String cspMetaTag = internalJsActive ? MermaidWebViewSupport.buildCspMetaTag(userJsEnabled) : "";
+        String referrerMetaTag = hasVideo ? ArticleVideoWebViewSupport.buildReferrerMetaTag() : "";
 
         StringBuilder content = new StringBuilder("<html>" +
                 "<head>" +
                 cspMetaTag +
+                referrerMetaTag +
                 "<meta content=\"text/html; charset=utf-8\" http-equiv=\"content-type\">" +
                 "<meta name=\"viewport\" content=\"width=device-width\" />" +
                 "<style type=\"text/css\">" +
@@ -497,6 +513,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     public void onPause() {
         super.onPause();
 
+        if (m_webChromeClient != null) m_webChromeClient.exitFullscreen();
         if (m_web != null) m_web.onPause();
     }
 
@@ -518,6 +535,13 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
     @Override
     public void onDestroyView() {
+        if (m_webChromeClient != null) {
+            m_webChromeClient.exitFullscreen();
+            m_webChromeClient = null;
+        }
+        if (m_web != null) {
+            m_web.setWebChromeClient(null);
+        }
         if (m_mermaidFullscreenDialog != null && m_mermaidFullscreenDialog.isShowing()) {
             m_mermaidFullscreenDialog.dismiss();
         }
