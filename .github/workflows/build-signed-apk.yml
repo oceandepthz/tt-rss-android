@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: 'Release 用タグ名（空欄時は vYY.MM-<短縮SHA> を自動設定）'
+        description: 'Release 用タグ名（空欄時は v<YY>.<M>.<連番> を自動設定）'
         type: string
         default: ''
       release_title:
@@ -128,9 +128,11 @@ jobs:
           elif [ -n "${INPUT_TAG}" ]; then
             TAG_NAME="${INPUT_TAG}"
           else
-            SHORT_SHA=$(git rev-parse --short HEAD)
-            YM=$(date -u +%y.%m)
-            TAG_NAME="v${YM}-${SHORT_SHA}"
+            YM="$(date -u +%y).$((10#$(date -u +%m)))"
+            YM_REGEX="${YM//./\\.}"
+            LAST_SEQ=$(git tag -l "v${YM}.*" | sed -n "s/^v${YM_REGEX}\.\([0-9][0-9]*\)$/\1/p" | sort -n | tail -n 1)
+            NEXT_SEQ=$(( ${LAST_SEQ:-0} + 1 ))
+            TAG_NAME="v${YM}.${NEXT_SEQ}"
           fi
 
           # 注釈付きタグの場合は 1 行目をタイトル補足、2 段落目以降を変更内容として抽出する
