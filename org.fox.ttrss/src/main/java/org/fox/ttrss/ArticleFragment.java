@@ -37,6 +37,7 @@ import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
+import org.fox.ttrss.util.NitterWebViewSupport;
 
 import java.lang.ref.WeakReference;
 import java.net.MalformedURLException;
@@ -388,6 +389,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
         boolean hasVideo = videoResult.hasVideo();
+        boolean hasNitterVerifiedBadge = NitterWebViewSupport.hasVerifiedBadge(articleContent);
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
         boolean internalJsActive = mermaidActive || gigaViewerScrambleActive;
@@ -420,6 +422,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
+        }
+        if (hasNitterVerifiedBadge) {
+            cssOverride += " " + NitterWebViewSupport.getVerifiedBadgeCss();
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
