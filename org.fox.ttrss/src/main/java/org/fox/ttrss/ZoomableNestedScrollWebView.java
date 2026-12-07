@@ -45,10 +45,16 @@ public class ZoomableNestedScrollWebView extends NestedScrollWebView {
     }
 
     /**
-     * Mermaid 図の横スクロール中に親 ViewPager2 へ横スワイプが奪われないようロック状態を切り替える。
+     * Mermaid 図や横スクロール可能なコードブロックの操作中に親 ViewPager2 へ横スワイプが奪われないようロック状態を切り替える。
      */
     public void setHorizontalScrollLocked(boolean locked) {
         m_horizontalScrollLocked = locked;
+        if (locked) {
+            ViewParent parent = getParent();
+            if (parent != null) {
+                parent.requestDisallowInterceptTouchEvent(true);
+            }
+        }
     }
 
     @Override

@@ -38,6 +38,7 @@ import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
+import org.fox.ttrss.util.ZennGitHubWebViewSupport;
 
 import java.lang.ref.WeakReference;
 import java.net.MalformedURLException;
@@ -250,6 +251,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
                 return super.shouldInterceptRequest(view, request);
             }
 
@@ -302,15 +307,17 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     }
 
     /**
-     * Mermaid 図の横スクロール抑止および全画面ズーム表示を起動するための最小限の JS ブリッジ。
+     * Mermaid 図および横スクロール可能なコードブロックの横スクロール抑止・全画面ズーム表示を起動するための最小限の JS ブリッジ。
      */
     private static final class MermaidJsBridge {
         private final WeakReference<WebView> webViewRef;
         private final WeakReference<ArticleFragment> fragmentRef;
+        private final boolean fullscreenEnabled;
 
-        MermaidJsBridge(WebView webView, ArticleFragment fragment) {
+        MermaidJsBridge(WebView webView, ArticleFragment fragment, boolean fullscreenEnabled) {
             this.webViewRef = new WeakReference<>(webView);
             this.fragmentRef = new WeakReference<>(fragment);
+            this.fullscreenEnabled = fullscreenEnabled;
         }
 
         @JavascriptInterface
@@ -328,6 +335,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         @JavascriptInterface
         public void openFullscreen(String svgMarkup) {
+            if (!fullscreenEnabled) {
+                return;
+            }
             WebView webView = webViewRef.get();
             if (webView != null) {
                 webView.post(() -> {
@@ -391,13 +401,19 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean hasVideo = videoResult.hasVideo();
         boolean hasNitterVerifiedBadge = NitterWebViewSupport.hasVerifiedBadge(articleContent);
 
+        ZennGitHubWebViewSupport.Result zennGitHubResult =
+                ZennGitHubWebViewSupport.process(articleContent);
+        articleContent = zennGitHubResult.getHtml();
+        boolean hasZennGitHub = zennGitHubResult.hasZennGitHub();
+        boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
+
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
-        if (mermaidActive) {
+        if (mermaidActive || zennGitHubScrollActive) {
             m_web.addJavascriptInterface(
-                    new MermaidJsBridge(m_web, this),
+                    new MermaidJsBridge(m_web, this, mermaidActive),
                     MermaidWebViewSupport.JS_BRIDGE_NAME);
         } else {
             m_web.removeJavascriptInterface(MermaidWebViewSupport.JS_BRIDGE_NAME);
@@ -414,6 +430,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         cssOverride += " blockquote { border-left: 5px solid gray; padding-left: 10px; margin-left: 0; margin-right: 0; }";
 
+        boolean isDarkMode = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+
         if (mermaidActive) {
             cssOverride += " " + MermaidWebViewSupport.getMermaidCss();
         }
@@ -425,6 +444,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasNitterVerifiedBadge) {
             cssOverride += " " + NitterWebViewSupport.getVerifiedBadgeCss();
+        }
+        if (hasZennGitHub) {
+            cssOverride += " " + ZennGitHubWebViewSupport.getZennGitHubCss(isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
@@ -479,12 +501,13 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
 
         if (mermaidActive) {
-            boolean isDarkMode = (getResources().getConfiguration().uiMode
-                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
             content.append(MermaidWebViewSupport.buildScriptTags(isDarkMode));
         }
         if (gigaViewerScrambleActive) {
             content.append(GigaViewerWebViewSupport.buildScriptTag());
+        }
+        if (zennGitHubScrollActive) {
+            content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
 
         content.append("</body></html>");
