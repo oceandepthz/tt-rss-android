@@ -98,7 +98,6 @@ public final class AndFactoryWebViewSupport {
 		Map<String, SiteConfig> sites = new LinkedHashMap<>();
 
 		sites.put("pocket", new SiteConfig(
-				"pocket",
 				"https://api.pocket.shonenmagazine.com",
 				"https://se-api.pocket.shonenmagazine.com",
 				"x-manga-hash",
@@ -119,7 +118,6 @@ public final class AndFactoryWebViewSupport {
 		ciaoBaseQuery.put("version", "6.0.0");
 		ciaoBaseQuery.put("platform", "3");
 		sites.put("ciao", new SiteConfig(
-				"ciao",
 				"https://api.ciao.shogakukan.co.jp",
 				"https://api.ciao.shogakukan.co.jp",
 				"x-bambi-hash",
@@ -147,7 +145,6 @@ public final class AndFactoryWebViewSupport {
 	 * 対応サイト（マガポケ / ちゃおプラス）ごとの固定 API・署名・CDN 定義。
 	 */
 	private static final class SiteConfig {
-		final String site;
 		final String apiBase;
 		final String secureApiBase;
 		final String hashHeader;
@@ -165,7 +162,6 @@ public final class AndFactoryWebViewSupport {
 		final long defaultTtlSeconds;
 
 		SiteConfig(
-				String site,
 				String apiBase,
 				String secureApiBase,
 				String hashHeader,
@@ -181,7 +177,6 @@ public final class AndFactoryWebViewSupport {
 				Set<String> cdnHosts,
 				boolean pocketObfScramble,
 				long defaultTtlSeconds) {
-			this.site = site;
 			this.apiBase = apiBase;
 			this.secureApiBase = secureApiBase;
 			this.hashHeader = hashHeader;

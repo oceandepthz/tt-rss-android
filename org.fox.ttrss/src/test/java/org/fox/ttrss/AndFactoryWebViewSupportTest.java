@@ -219,9 +219,9 @@ public class AndFactoryWebViewSupportTest {
 				Long.valueOf(95485880L),
 				AndFactoryWebViewSupport.decodePocketScrambleSeed("lmcdd7al", 2798, 446977));
 
-		// 奇数 title_id=2799 -> テーブル1 'q6jtf2xnog': "6jtf" -> "1234" ^ ((2799 + 1) & 0xffffffff) = 1234 ^ 2800 = 3890
+		// 奇数 title_id=2799 -> テーブル1 'q6jtf2xnog': "6jtf" -> "1234" ^ ((2799 + 1) & 0xffffffff) = 1234 ^ 2800 = 3618
 		assertEquals(
-				Long.valueOf(3890L),
+				Long.valueOf(3618L),
 				AndFactoryWebViewSupport.decodePocketScrambleSeed("6jtf", 2799, 1));
 
 		assertNull(AndFactoryWebViewSupport.decodePocketScrambleSeed("zzzz", 2798, 446977));
