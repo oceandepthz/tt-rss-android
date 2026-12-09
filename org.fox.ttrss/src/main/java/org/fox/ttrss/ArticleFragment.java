@@ -30,6 +30,7 @@ import androidx.preference.PreferenceManager;
 
 import org.fox.ttrss.types.Article;
 import org.fox.ttrss.types.Attachment;
+import org.fox.ttrss.util.AndFactoryWebViewSupport;
 import org.fox.ttrss.util.ArticleImageWebViewSupport;
 import org.fox.ttrss.util.ArticleVideoWebChromeClient;
 import org.fox.ttrss.util.ArticleVideoWebViewSupport;
@@ -63,6 +64,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     private ArticleVideoWebChromeClient m_webChromeClient;
     private Dialog m_mermaidFullscreenDialog;
     private final AtomicReference<ComiciWebViewSupport.Session> m_comiciSession = new AtomicReference<>();
+    private final AtomicReference<AndFactoryWebViewSupport.Session> m_andFactorySession = new AtomicReference<>();
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -263,6 +265,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = AndFactoryWebViewSupport.interceptRequest(appContext, m_andFactorySession.get(), request);
+                if (response != null) {
+                    return response;
+                }
                 response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
@@ -425,6 +431,19 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             prevComiciSession.close();
         }
 
+        AndFactoryWebViewSupport.Detection andFactoryDetection =
+                AndFactoryWebViewSupport.detect(articleContent);
+        boolean andFactoryEpisode = andFactoryDetection.hasEpisodeMarkup();
+        boolean andFactoryActive = andFactoryDetection.hasViewerPlaceholder();
+        AndFactoryWebViewSupport.Session nextAndFactorySession = andFactoryActive
+                ? AndFactoryWebViewSupport.Session.create(andFactoryDetection)
+                : null;
+        AndFactoryWebViewSupport.Session prevAndFactorySession =
+                m_andFactorySession.getAndSet(nextAndFactorySession);
+        if (prevAndFactorySession != null) {
+            prevAndFactorySession.close();
+        }
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -438,7 +457,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -474,6 +493,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (comiciEpisode || comiciActive) {
             cssOverride += " " + ComiciWebViewSupport.getComiciCss();
+        }
+        if (andFactoryEpisode || andFactoryActive) {
+            cssOverride += " " + AndFactoryWebViewSupport.getAndFactoryCss();
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -548,6 +570,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (comiciActive && nextComiciSession != null) {
             content.append(ComiciWebViewSupport.buildScriptTag(nextComiciSession.getSessionToken()));
         }
+        if (andFactoryActive && nextAndFactorySession != null) {
+            content.append(AndFactoryWebViewSupport.buildScriptTag(nextAndFactorySession.getSessionToken()));
+        }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
@@ -564,7 +589,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null || comiciActive) {
+            if (savedInstanceState == null || comiciActive || andFactoryActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
@@ -622,6 +647,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         ComiciWebViewSupport.Session comiciSession = m_comiciSession.getAndSet(null);
         if (comiciSession != null) {
             comiciSession.close();
+        }
+        AndFactoryWebViewSupport.Session andFactorySession = m_andFactorySession.getAndSet(null);
+        if (andFactorySession != null) {
+            andFactorySession.close();
         }
 
         super.onDestroyView();
