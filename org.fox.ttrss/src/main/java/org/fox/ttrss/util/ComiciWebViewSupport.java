@@ -21,12 +21,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UnsupportedEncodingException;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -1283,7 +1280,7 @@ public final class ComiciWebViewSupport {
 		boolean[] seen = new boolean[16];
 		List<Integer> out = new ArrayList<>(16);
 		for (int i = 0; i < 16; i++) {
-			Integer val = parseBoundedInt(array.get(i), 0, 15);
+			Integer val = parseStrictInt(array.get(i), 0, 15);
 			if (val == null || seen[val]) {
 				return null;
 			}
@@ -1531,6 +1528,17 @@ public final class ComiciWebViewSupport {
 		return parseBoundedInt(elem, 1, Integer.MAX_VALUE);
 	}
 
+	private static Integer parseStrictInt(JsonElement elem, int min, int max) {
+		if (elem == null || !elem.isJsonPrimitive()) {
+			return null;
+		}
+		JsonPrimitive prim = elem.getAsJsonPrimitive();
+		if (!prim.isNumber()) {
+			return null;
+		}
+		return parseIntInRange(prim.getAsNumber().toString(), min, max);
+	}
+
 	private static Integer parseBoundedInt(JsonElement elem, int min, int max) {
 		if (elem == null || !elem.isJsonPrimitive()) {
 			return null;
@@ -1551,6 +1559,10 @@ public final class ComiciWebViewSupport {
 		} else {
 			return null;
 		}
+		return parseIntInRange(raw, min, max);
+	}
+
+	private static Integer parseIntInRange(String raw, int min, int max) {
 		if (!SIGNED_INT_PATTERN.matcher(raw).matches()) {
 			return null;
 		}
@@ -1619,21 +1631,57 @@ public final class ComiciWebViewSupport {
 	}
 
 	private static String urlEncodeUtf8(String value) {
-		try {
-			return URLEncoder.encode(value, "UTF-8").replace("+", "%20");
-		} catch (UnsupportedEncodingException e) {
-			throw new IllegalStateException(e);
+		byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+		StringBuilder sb = new StringBuilder(bytes.length);
+		final char[] hexDigits = "0123456789ABCDEF".toCharArray();
+		for (byte b : bytes) {
+			int c = b & 0xFF;
+			if ((c >= 'A' && c <= 'Z')
+					|| (c >= 'a' && c <= 'z')
+					|| (c >= '0' && c <= '9')
+					|| c == '-' || c == '_' || c == '.' || c == '~') {
+				sb.append((char) c);
+			} else {
+				sb.append('%')
+						.append(hexDigits[c >>> 4])
+						.append(hexDigits[c & 0x0F]);
+			}
 		}
+		return sb.toString();
 	}
 
 	private static String urlDecodeUtf8(String value) {
-		try {
-			return URLDecoder.decode(value, "UTF-8");
-		} catch (UnsupportedEncodingException e) {
-			throw new IllegalStateException(e);
-		} catch (IllegalArgumentException e) {
-			return null;
+		ByteArrayOutputStream out = new ByteArrayOutputStream(value.length());
+		int len = value.length();
+		int i = 0;
+		while (i < len) {
+			char ch = value.charAt(i);
+			if (ch == '+') {
+				out.write(' ');
+				i++;
+			} else if (ch == '%') {
+				if (i + 2 >= len) {
+					return null;
+				}
+				int hi = Character.digit(value.charAt(i + 1), 16);
+				int lo = Character.digit(value.charAt(i + 2), 16);
+				if (hi < 0 || lo < 0) {
+					return null;
+				}
+				out.write((hi << 4) | lo);
+				i += 3;
+			} else if (ch < 0x80) {
+				out.write(ch);
+				i++;
+			} else {
+				int cp = value.codePointAt(i);
+				int charCount = Character.charCount(cp);
+				byte[] utf8 = value.substring(i, i + charCount).getBytes(StandardCharsets.UTF_8);
+				out.write(utf8, 0, utf8.length);
+				i += charCount;
+			}
 		}
+		return new String(out.toByteArray(), StandardCharsets.UTF_8);
 	}
 
 	private static String trimAsciiSpaces(String s) {

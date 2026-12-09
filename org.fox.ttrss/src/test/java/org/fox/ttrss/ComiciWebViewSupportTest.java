@@ -17,9 +17,7 @@ import org.junit.Test;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -30,25 +28,12 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class ComiciWebViewSupportTest {
 
-	private static final class RecordedRequest {
-		final String url;
-		final Map<String, String> headers;
-		final int maxBytes;
-
-		RecordedRequest(String url, Map<String, String> headers, int maxBytes) {
-			this.url = url;
-			this.headers = headers == null ? new HashMap<String, String>() : new HashMap<>(headers);
-			this.maxBytes = maxBytes;
-		}
-	}
-
 	private interface MockResponder {
 		ComiciWebViewSupport.HttpResult respond(String url, Map<String, String> headers, int maxBytes)
 				throws IOException;
 	}
 
 	private static final class MockHttpTransport implements ComiciWebViewSupport.HttpTransport {
-		final List<RecordedRequest> requests = new ArrayList<>();
 		final AtomicBoolean cancelled = new AtomicBoolean(false);
 		private final MockResponder responder;
 
@@ -59,7 +44,6 @@ public class ComiciWebViewSupportTest {
 		@Override
 		public ComiciWebViewSupport.HttpResult get(String url, Map<String, String> headers, int maxBytes)
 				throws IOException {
-			requests.add(new RecordedRequest(url, headers, maxBytes));
 			return responder.respond(url, headers, maxBytes);
 		}
 
