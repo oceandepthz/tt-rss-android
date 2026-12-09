@@ -38,6 +38,7 @@ import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
+import org.fox.ttrss.util.YnjnWebViewSupport;
 import org.fox.ttrss.util.ZennGitHubWebViewSupport;
 
 import java.lang.ref.WeakReference;
@@ -251,6 +252,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = YnjnWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
                 response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
@@ -395,6 +400,11 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean gigaViewerEpisode = gigaViewerDetection.hasEpisodeMarkup();
         boolean gigaViewerScrambleActive = gigaViewerDetection.hasBakuScramble();
 
+        YnjnWebViewSupport.Detection ynjnDetection =
+                YnjnWebViewSupport.detect(articleContent);
+        boolean ynjnEpisode = ynjnDetection.hasEpisodeMarkup();
+        boolean ynjnScrambleActive = ynjnDetection.hasGrid4x4Scramble();
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -408,7 +418,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -438,6 +448,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (gigaViewerEpisode || gigaViewerScrambleActive) {
             cssOverride += " " + GigaViewerWebViewSupport.getGigaViewerCss();
+        }
+        if (ynjnEpisode || ynjnScrambleActive) {
+            cssOverride += " " + YnjnWebViewSupport.getYnjnCss();
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -505,6 +518,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (gigaViewerScrambleActive) {
             content.append(GigaViewerWebViewSupport.buildScriptTag());
+        }
+        if (ynjnScrambleActive) {
+            content.append(YnjnWebViewSupport.buildScriptTag());
         }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
