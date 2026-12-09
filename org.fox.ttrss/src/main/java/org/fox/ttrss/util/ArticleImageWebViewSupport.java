@@ -11,7 +11,7 @@ public final class ArticleImageWebViewSupport {
 	/**
 	 * 記事内の画像・メディア・親コンテナがビューポート幅を超過しないための CSS ルールを返す。
 	 * インライン style や table・固定幅ラッパーによるはみ出しを抑えつつ、
-	 * GigaViewer サムネイル（.fm-gigaviewer-thumb-img）や埋め込み iframe の高さは維持する。
+	 * GigaViewer サムネイル（.fm-gigaviewer-thumb-img）・ヤンジャン＋サムネイル（.fm-ynjn-thumb-img）や埋め込み iframe の高さは維持する。
 	 *
 	 * @param bodyHorizontalMarginPx body 左右マージンの片側 px 値（負値の場合は 0 として扱う）
 	 * @return 記事表示用 CSS ルール文字列
@@ -22,7 +22,7 @@ public final class ArticleImageWebViewSupport {
 				? "calc(100vw - " + horizontalMarginSum + "px)"
 				: "100vw";
 
-		return "img:not(.fm-gigaviewer-thumb-img), picture, canvas { "
+		return "img:not(.fm-gigaviewer-thumb-img):not(.fm-ynjn-thumb-img), picture, canvas { "
 				+ "max-width: 100% !important; "
 				+ "max-width: min(100%, " + viewportLimit + ") !important; "
 				+ "height: auto !important; "
