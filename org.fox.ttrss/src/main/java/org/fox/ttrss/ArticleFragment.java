@@ -33,6 +33,7 @@ import org.fox.ttrss.types.Attachment;
 import org.fox.ttrss.util.ArticleImageWebViewSupport;
 import org.fox.ttrss.util.ArticleVideoWebChromeClient;
 import org.fox.ttrss.util.ArticleVideoWebViewSupport;
+import org.fox.ttrss.util.ComiciWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
@@ -47,6 +48,7 @@ import java.net.URL;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 // TODO: add ability to update already rendered contents from article somehow (to refresh note, etc)
@@ -60,6 +62,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     private WebView m_web;
     private ArticleVideoWebChromeClient m_webChromeClient;
     private Dialog m_mermaidFullscreenDialog;
+    private final AtomicReference<ComiciWebViewSupport.Session> m_comiciSession = new AtomicReference<>();
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -256,6 +259,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = ComiciWebViewSupport.interceptRequest(appContext, m_comiciSession.get(), request);
+                if (response != null) {
+                    return response;
+                }
                 response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
@@ -405,6 +412,19 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean ynjnEpisode = ynjnDetection.hasEpisodeMarkup();
         boolean ynjnScrambleActive = ynjnDetection.hasGrid4x4Scramble();
 
+        ComiciWebViewSupport.Detection comiciDetection =
+                ComiciWebViewSupport.detect(articleContent);
+        boolean comiciEpisode = comiciDetection.hasEpisodeMarkup();
+        boolean comiciActive = comiciDetection.hasViewerPlaceholder();
+        ComiciWebViewSupport.Session nextComiciSession = comiciActive
+                ? ComiciWebViewSupport.Session.create(comiciDetection)
+                : null;
+        ComiciWebViewSupport.Session prevComiciSession =
+                m_comiciSession.getAndSet(nextComiciSession);
+        if (prevComiciSession != null) {
+            prevComiciSession.close();
+        }
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -418,7 +438,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -451,6 +471,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (ynjnEpisode || ynjnScrambleActive) {
             cssOverride += " " + YnjnWebViewSupport.getYnjnCss();
+        }
+        if (comiciEpisode || comiciActive) {
+            cssOverride += " " + ComiciWebViewSupport.getComiciCss();
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -522,6 +545,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (ynjnScrambleActive) {
             content.append(YnjnWebViewSupport.buildScriptTag());
         }
+        if (comiciActive && nextComiciSession != null) {
+            content.append(ComiciWebViewSupport.buildScriptTag(nextComiciSession.getSessionToken()));
+        }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
@@ -538,7 +564,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null) {
+            if (savedInstanceState == null || comiciActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
@@ -592,6 +618,11 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             m_mermaidFullscreenDialog.dismiss();
         }
         m_mermaidFullscreenDialog = null;
+
+        ComiciWebViewSupport.Session comiciSession = m_comiciSession.getAndSet(null);
+        if (comiciSession != null) {
+            comiciSession.close();
+        }
 
         super.onDestroyView();
     }
