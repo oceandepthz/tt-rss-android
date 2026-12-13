@@ -35,6 +35,7 @@ import org.fox.ttrss.util.ArticleImageWebViewSupport;
 import org.fox.ttrss.util.ArticleVideoWebChromeClient;
 import org.fox.ttrss.util.ArticleVideoWebViewSupport;
 import org.fox.ttrss.util.ComiciWebViewSupport;
+import org.fox.ttrss.util.FanboxWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
@@ -449,6 +450,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         articleContent = videoResult.getHtml();
         boolean hasVideo = videoResult.hasVideo();
         boolean hasNitterVerifiedBadge = NitterWebViewSupport.hasVerifiedBadge(articleContent);
+        boolean hasFanboxPost = FanboxWebViewSupport.hasFanboxPost(articleContent);
 
         ZennGitHubWebViewSupport.Result zennGitHubResult =
                 ZennGitHubWebViewSupport.process(articleContent);
@@ -505,6 +507,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasZennGitHub) {
             cssOverride += " " + ZennGitHubWebViewSupport.getZennGitHubCss(isDarkMode);
+        }
+        if (hasFanboxPost) {
+            cssOverride += " " + FanboxWebViewSupport.getFanboxCss(isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
