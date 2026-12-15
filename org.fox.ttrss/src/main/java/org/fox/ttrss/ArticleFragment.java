@@ -41,6 +41,7 @@ import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
+import org.fox.ttrss.util.ShogakukanWebViewSupport;
 import org.fox.ttrss.util.YanmagaWebViewSupport;
 import org.fox.ttrss.util.YnjnWebViewSupport;
 import org.fox.ttrss.util.ZennGitHubWebViewSupport;
@@ -68,6 +69,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     private final AtomicReference<ComiciWebViewSupport.Session> m_comiciSession = new AtomicReference<>();
     private final AtomicReference<AndFactoryWebViewSupport.Session> m_andFactorySession = new AtomicReference<>();
     private final AtomicReference<YanmagaWebViewSupport.Session> m_yanmagaSession = new AtomicReference<>();
+    private final AtomicReference<ShogakukanWebViewSupport.Session> m_shogakukanSession = new AtomicReference<>();
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -276,6 +278,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = ShogakukanWebViewSupport.interceptRequest(appContext, m_shogakukanSession.get(), request);
+                if (response != null) {
+                    return response;
+                }
                 response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
@@ -464,6 +470,19 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             prevYanmagaSession.close();
         }
 
+        ShogakukanWebViewSupport.Detection shogakukanDetection =
+                ShogakukanWebViewSupport.detect(articleContent);
+        boolean shogakukanEpisode = shogakukanDetection.hasEpisodeMarkup();
+        boolean shogakukanActive = shogakukanDetection.hasViewerPlaceholder();
+        ShogakukanWebViewSupport.Session nextShogakukanSession = shogakukanActive
+                ? ShogakukanWebViewSupport.Session.create(shogakukanDetection)
+                : null;
+        ShogakukanWebViewSupport.Session prevShogakukanSession =
+                m_shogakukanSession.getAndSet(nextShogakukanSession);
+        if (prevShogakukanSession != null) {
+            prevShogakukanSession.close();
+        }
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -478,7 +497,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -520,6 +539,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (yanmagaEpisode || yanmagaActive) {
             cssOverride += " " + YanmagaWebViewSupport.getYanmagaCss();
+        }
+        if (shogakukanEpisode || shogakukanActive) {
+            cssOverride += " " + ShogakukanWebViewSupport.getShogakukanCss(isDarkMode);
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -603,6 +625,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (yanmagaActive && nextYanmagaSession != null) {
             content.append(YanmagaWebViewSupport.buildScriptTag(nextYanmagaSession.getSessionToken()));
         }
+        if (shogakukanActive && nextShogakukanSession != null) {
+            content.append(ShogakukanWebViewSupport.buildScriptTag(nextShogakukanSession.getSessionToken()));
+        }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
@@ -619,7 +644,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive) {
+            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
@@ -685,6 +710,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         YanmagaWebViewSupport.Session yanmagaSession = m_yanmagaSession.getAndSet(null);
         if (yanmagaSession != null) {
             yanmagaSession.close();
+        }
+        ShogakukanWebViewSupport.Session shogakukanSession = m_shogakukanSession.getAndSet(null);
+        if (shogakukanSession != null) {
+            shogakukanSession.close();
         }
 
         super.onDestroyView();
