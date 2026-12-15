@@ -41,6 +41,7 @@ import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
+import org.fox.ttrss.util.YanmagaWebViewSupport;
 import org.fox.ttrss.util.YnjnWebViewSupport;
 import org.fox.ttrss.util.ZennGitHubWebViewSupport;
 
@@ -66,6 +67,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     private Dialog m_mermaidFullscreenDialog;
     private final AtomicReference<ComiciWebViewSupport.Session> m_comiciSession = new AtomicReference<>();
     private final AtomicReference<AndFactoryWebViewSupport.Session> m_andFactorySession = new AtomicReference<>();
+    private final AtomicReference<YanmagaWebViewSupport.Session> m_yanmagaSession = new AtomicReference<>();
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -270,6 +272,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = YanmagaWebViewSupport.interceptRequest(appContext, m_yanmagaSession.get(), request);
+                if (response != null) {
+                    return response;
+                }
                 response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
@@ -445,6 +451,19 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             prevAndFactorySession.close();
         }
 
+        YanmagaWebViewSupport.Detection yanmagaDetection =
+                YanmagaWebViewSupport.detect(articleContent);
+        boolean yanmagaEpisode = yanmagaDetection.hasEpisodeMarkup();
+        boolean yanmagaActive = yanmagaDetection.hasViewerPlaceholder();
+        YanmagaWebViewSupport.Session nextYanmagaSession = yanmagaActive
+                ? YanmagaWebViewSupport.Session.create(yanmagaDetection)
+                : null;
+        YanmagaWebViewSupport.Session prevYanmagaSession =
+                m_yanmagaSession.getAndSet(nextYanmagaSession);
+        if (prevYanmagaSession != null) {
+            prevYanmagaSession.close();
+        }
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -459,7 +478,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -498,6 +517,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (andFactoryEpisode || andFactoryActive) {
             cssOverride += " " + AndFactoryWebViewSupport.getAndFactoryCss();
+        }
+        if (yanmagaEpisode || yanmagaActive) {
+            cssOverride += " " + YanmagaWebViewSupport.getYanmagaCss();
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -578,6 +600,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (andFactoryActive && nextAndFactorySession != null) {
             content.append(AndFactoryWebViewSupport.buildScriptTag(nextAndFactorySession.getSessionToken()));
         }
+        if (yanmagaActive && nextYanmagaSession != null) {
+            content.append(YanmagaWebViewSupport.buildScriptTag(nextYanmagaSession.getSessionToken()));
+        }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
@@ -594,7 +619,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null || comiciActive || andFactoryActive) {
+            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
@@ -656,6 +681,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         AndFactoryWebViewSupport.Session andFactorySession = m_andFactorySession.getAndSet(null);
         if (andFactorySession != null) {
             andFactorySession.close();
+        }
+        YanmagaWebViewSupport.Session yanmagaSession = m_yanmagaSession.getAndSet(null);
+        if (yanmagaSession != null) {
+            yanmagaSession.close();
         }
 
         super.onDestroyView();
