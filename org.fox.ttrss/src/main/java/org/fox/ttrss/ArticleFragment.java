@@ -47,6 +47,7 @@ import org.fox.ttrss.util.NewsdigVideoWebViewSupport;
 import org.fox.ttrss.util.NicoMangaWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
 import org.fox.ttrss.util.RedditEmbedWebViewSupport;
+import org.fox.ttrss.util.ShincomiWebViewSupport;
 import org.fox.ttrss.util.ShogakukanWebViewSupport;
 import org.fox.ttrss.util.SpeakerDeckWebViewSupport;
 import org.fox.ttrss.util.YahooVideoWebViewSupport;
@@ -582,6 +583,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean hasFanboxPost = FanboxWebViewSupport.hasFanboxPost(articleContent);
         boolean hasSpeakerDeck = SpeakerDeckWebViewSupport.hasSpeakerDeck(articleContent);
         boolean hasGanganOnlineEpisode = GanganOnlineWebViewSupport.hasGanganOnlineEpisode(articleContent);
+        boolean hasShincomiEpisode = ShincomiWebViewSupport.hasShincomiEpisode(articleContent);
 
         ZennGitHubWebViewSupport.Result zennGitHubResult =
                 ZennGitHubWebViewSupport.process(articleContent);
@@ -673,6 +675,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasGanganOnlineEpisode) {
             cssOverride += " " + GanganOnlineWebViewSupport.getGanganOnlineCss(isDarkMode);
+        }
+        if (hasShincomiEpisode) {
+            cssOverride += " " + ShincomiWebViewSupport.getShincomiCss();
         }
         if (hasRedditEmbed) {
             cssOverride += " " + RedditEmbedWebViewSupport.getRedditEmbedCss(isDarkMode);
