@@ -46,6 +46,7 @@ import org.fox.ttrss.util.NewsdigVideoWebViewSupport;
 import org.fox.ttrss.util.NicoMangaWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
 import org.fox.ttrss.util.ShogakukanWebViewSupport;
+import org.fox.ttrss.util.YahooVideoWebViewSupport;
 import org.fox.ttrss.util.YanmagaWebViewSupport;
 import org.fox.ttrss.util.YnjnWebViewSupport;
 import org.fox.ttrss.util.ZennGitHubWebViewSupport;
@@ -306,6 +307,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = YahooVideoWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
                 response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
@@ -561,6 +566,11 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             prevNewsdigVideoSession.close();
         }
 
+        YahooVideoWebViewSupport.Detection yahooVideoDetection =
+                YahooVideoWebViewSupport.detect(articleContent);
+        boolean yahooVideoMarkup = yahooVideoDetection.hasVideoMarkup();
+        boolean yahooVideoActive = yahooVideoDetection.hasActivePlayer();
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -575,7 +585,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -632,6 +642,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (newsdigVideoMarkup || newsdigVideoActive) {
             cssOverride += " " + NewsdigVideoWebViewSupport.getNewsdigCss();
+        }
+        if (yahooVideoMarkup || yahooVideoActive) {
+            cssOverride += " " + YahooVideoWebViewSupport.getYahooVideoCss();
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -730,6 +743,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (newsdigVideoActive && nextNewsdigVideoSession != null) {
             content.append(NewsdigVideoWebViewSupport.buildScriptTag(nextNewsdigVideoSession.getSessionToken()));
         }
+        if (yahooVideoActive) {
+            content.append(YahooVideoWebViewSupport.buildScriptTag());
+        }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
@@ -746,7 +762,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive) {
+            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
