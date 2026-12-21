@@ -37,6 +37,7 @@ import org.fox.ttrss.util.ArticleVideoWebViewSupport;
 import org.fox.ttrss.util.ComicFuzWebViewSupport;
 import org.fox.ttrss.util.ComiciWebViewSupport;
 import org.fox.ttrss.util.FanboxWebViewSupport;
+import org.fox.ttrss.util.GanganOnlineWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.GorakuwebWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
@@ -580,6 +581,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean hasNitterVerifiedBadge = NitterWebViewSupport.hasVerifiedBadge(articleContent);
         boolean hasFanboxPost = FanboxWebViewSupport.hasFanboxPost(articleContent);
         boolean hasSpeakerDeck = SpeakerDeckWebViewSupport.hasSpeakerDeck(articleContent);
+        boolean hasGanganOnlineEpisode = GanganOnlineWebViewSupport.hasGanganOnlineEpisode(articleContent);
 
         ZennGitHubWebViewSupport.Result zennGitHubResult =
                 ZennGitHubWebViewSupport.process(articleContent);
@@ -668,6 +670,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasSpeakerDeck) {
             cssOverride += " " + SpeakerDeckWebViewSupport.getSpeakerDeckCss(isDarkMode);
+        }
+        if (hasGanganOnlineEpisode) {
+            cssOverride += " " + GanganOnlineWebViewSupport.getGanganOnlineCss(isDarkMode);
         }
         if (hasRedditEmbed) {
             cssOverride += " " + RedditEmbedWebViewSupport.getRedditEmbedCss(isDarkMode);
