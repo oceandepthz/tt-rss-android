@@ -42,6 +42,7 @@ import org.fox.ttrss.util.GorakuwebWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
+import org.fox.ttrss.util.NicoMangaWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
 import org.fox.ttrss.util.ShogakukanWebViewSupport;
 import org.fox.ttrss.util.YanmagaWebViewSupport;
@@ -74,6 +75,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     private final AtomicReference<ShogakukanWebViewSupport.Session> m_shogakukanSession = new AtomicReference<>();
     private final AtomicReference<GorakuwebWebViewSupport.Session> m_gorakuwebSession = new AtomicReference<>();
     private final AtomicReference<ComicFuzWebViewSupport.Session> m_comicFuzSession = new AtomicReference<>();
+    private final AtomicReference<NicoMangaWebViewSupport.Session> m_nicoMangaSession = new AtomicReference<>();
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -291,6 +293,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                     return response;
                 }
                 response = ComicFuzWebViewSupport.interceptRequest(appContext, m_comicFuzSession.get(), request);
+                if (response != null) {
+                    return response;
+                }
+                response = NicoMangaWebViewSupport.interceptRequest(appContext, m_nicoMangaSession.get(), request);
                 if (response != null) {
                     return response;
                 }
@@ -521,6 +527,19 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             prevComicFuzSession.close();
         }
 
+        NicoMangaWebViewSupport.Detection nicoMangaDetection =
+                NicoMangaWebViewSupport.detect(articleContent);
+        boolean nicoMangaEpisode = nicoMangaDetection.hasEpisodeMarkup();
+        boolean nicoMangaActive = nicoMangaDetection.hasViewerPlaceholder();
+        NicoMangaWebViewSupport.Session nextNicoMangaSession = nicoMangaActive
+                ? NicoMangaWebViewSupport.Session.create(nicoMangaDetection)
+                : null;
+        NicoMangaWebViewSupport.Session prevNicoMangaSession =
+                m_nicoMangaSession.getAndSet(nextNicoMangaSession);
+        if (prevNicoMangaSession != null) {
+            prevNicoMangaSession.close();
+        }
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -535,7 +554,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -586,6 +605,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (comicFuzEpisode || comicFuzActive) {
             cssOverride += " " + ComicFuzWebViewSupport.getComicFuzCss(isDarkMode);
+        }
+        if (nicoMangaEpisode || nicoMangaActive) {
+            cssOverride += " " + NicoMangaWebViewSupport.getNicoMangaCss(isDarkMode);
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -678,6 +700,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (comicFuzActive && nextComicFuzSession != null) {
             content.append(ComicFuzWebViewSupport.buildScriptTag(nextComicFuzSession.getSessionToken()));
         }
+        if (nicoMangaActive && nextNicoMangaSession != null) {
+            content.append(NicoMangaWebViewSupport.buildScriptTag(nextNicoMangaSession.getSessionToken()));
+        }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
@@ -694,7 +719,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive) {
+            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
@@ -772,6 +797,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         ComicFuzWebViewSupport.Session comicFuzSession = m_comicFuzSession.getAndSet(null);
         if (comicFuzSession != null) {
             comicFuzSession.close();
+        }
+        NicoMangaWebViewSupport.Session nicoMangaSession = m_nicoMangaSession.getAndSet(null);
+        if (nicoMangaSession != null) {
+            nicoMangaSession.close();
         }
 
         super.onDestroyView();
