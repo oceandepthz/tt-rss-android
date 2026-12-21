@@ -34,6 +34,7 @@ import org.fox.ttrss.util.AndFactoryWebViewSupport;
 import org.fox.ttrss.util.ArticleImageWebViewSupport;
 import org.fox.ttrss.util.ArticleVideoWebChromeClient;
 import org.fox.ttrss.util.ArticleVideoWebViewSupport;
+import org.fox.ttrss.util.ComicFuzWebViewSupport;
 import org.fox.ttrss.util.ComiciWebViewSupport;
 import org.fox.ttrss.util.FanboxWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
@@ -72,6 +73,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     private final AtomicReference<YanmagaWebViewSupport.Session> m_yanmagaSession = new AtomicReference<>();
     private final AtomicReference<ShogakukanWebViewSupport.Session> m_shogakukanSession = new AtomicReference<>();
     private final AtomicReference<GorakuwebWebViewSupport.Session> m_gorakuwebSession = new AtomicReference<>();
+    private final AtomicReference<ComicFuzWebViewSupport.Session> m_comicFuzSession = new AtomicReference<>();
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -285,6 +287,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                     return response;
                 }
                 response = GorakuwebWebViewSupport.interceptRequest(appContext, m_gorakuwebSession.get(), request);
+                if (response != null) {
+                    return response;
+                }
+                response = ComicFuzWebViewSupport.interceptRequest(appContext, m_comicFuzSession.get(), request);
                 if (response != null) {
                     return response;
                 }
@@ -502,6 +508,19 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             prevGorakuwebSession.close();
         }
 
+        ComicFuzWebViewSupport.Detection comicFuzDetection =
+                ComicFuzWebViewSupport.detect(articleContent);
+        boolean comicFuzEpisode = comicFuzDetection.hasEpisodeMarkup();
+        boolean comicFuzActive = comicFuzDetection.hasViewerPlaceholder();
+        ComicFuzWebViewSupport.Session nextComicFuzSession = comicFuzActive
+                ? ComicFuzWebViewSupport.Session.create(comicFuzDetection)
+                : null;
+        ComicFuzWebViewSupport.Session prevComicFuzSession =
+                m_comicFuzSession.getAndSet(nextComicFuzSession);
+        if (prevComicFuzSession != null) {
+            prevComicFuzSession.close();
+        }
+
         ArticleVideoWebViewSupport.Result videoResult =
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
@@ -516,7 +535,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
         if (mermaidActive || zennGitHubScrollActive) {
@@ -564,6 +583,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (gorakuwebEpisode || gorakuwebActive) {
             cssOverride += " " + GorakuwebWebViewSupport.getGorakuwebCss(isDarkMode);
+        }
+        if (comicFuzEpisode || comicFuzActive) {
+            cssOverride += " " + ComicFuzWebViewSupport.getComicFuzCss(isDarkMode);
         }
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
@@ -653,6 +675,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (gorakuwebActive && nextGorakuwebSession != null) {
             content.append(GorakuwebWebViewSupport.buildScriptTag(nextGorakuwebSession.getSessionToken()));
         }
+        if (comicFuzActive && nextComicFuzSession != null) {
+            content.append(ComicFuzWebViewSupport.buildScriptTag(nextComicFuzSession.getSessionToken()));
+        }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
         }
@@ -669,7 +694,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive) {
+            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
@@ -743,6 +768,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         GorakuwebWebViewSupport.Session gorakuwebSession = m_gorakuwebSession.getAndSet(null);
         if (gorakuwebSession != null) {
             gorakuwebSession.close();
+        }
+        ComicFuzWebViewSupport.Session comicFuzSession = m_comicFuzSession.getAndSet(null);
+        if (comicFuzSession != null) {
+            comicFuzSession.close();
         }
 
         super.onDestroyView();
