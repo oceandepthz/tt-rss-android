@@ -45,6 +45,7 @@ import org.fox.ttrss.util.MermaidWebViewSupport;
 import org.fox.ttrss.util.NewsdigVideoWebViewSupport;
 import org.fox.ttrss.util.NicoMangaWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
+import org.fox.ttrss.util.RedditEmbedWebViewSupport;
 import org.fox.ttrss.util.ShogakukanWebViewSupport;
 import org.fox.ttrss.util.SpeakerDeckWebViewSupport;
 import org.fox.ttrss.util.YahooVideoWebViewSupport;
@@ -586,6 +587,11 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean hasZennGitHub = zennGitHubResult.hasZennGitHub();
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
+        RedditEmbedWebViewSupport.Result redditEmbedResult =
+                RedditEmbedWebViewSupport.process(articleContent);
+        articleContent = redditEmbedResult.getHtml();
+        boolean hasRedditEmbed = redditEmbedResult.hasRedditEmbed();
+
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
         boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
@@ -662,6 +668,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasSpeakerDeck) {
             cssOverride += " " + SpeakerDeckWebViewSupport.getSpeakerDeckCss(isDarkMode);
+        }
+        if (hasRedditEmbed) {
+            cssOverride += " " + RedditEmbedWebViewSupport.getRedditEmbedCss(isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
