@@ -36,6 +36,7 @@ import org.fox.ttrss.util.ArticleVideoWebChromeClient;
 import org.fox.ttrss.util.ArticleVideoWebViewSupport;
 import org.fox.ttrss.util.ComicFuzWebViewSupport;
 import org.fox.ttrss.util.ComiciWebViewSupport;
+import org.fox.ttrss.util.DocswellWebViewSupport;
 import org.fox.ttrss.util.FanboxWebViewSupport;
 import org.fox.ttrss.util.GanganOnlineWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
@@ -596,6 +597,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean hasNitterVerifiedBadge = NitterWebViewSupport.hasVerifiedBadge(articleContent);
         boolean hasFanboxPost = FanboxWebViewSupport.hasFanboxPost(articleContent);
         boolean hasSpeakerDeck = SpeakerDeckWebViewSupport.hasSpeakerDeck(articleContent);
+        boolean hasDocswell = DocswellWebViewSupport.hasDocswellDeck(articleContent);
         boolean hasGanganOnlineEpisode = GanganOnlineWebViewSupport.hasGanganOnlineEpisode(articleContent);
         boolean hasShincomiEpisode = ShincomiWebViewSupport.hasShincomiEpisode(articleContent);
 
@@ -689,6 +691,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasSpeakerDeck) {
             cssOverride += " " + SpeakerDeckWebViewSupport.getSpeakerDeckCss(isDarkMode);
+        }
+        if (hasDocswell) {
+            cssOverride += " " + DocswellWebViewSupport.getDocswellCss(isDarkMode);
         }
         if (hasGanganOnlineEpisode) {
             cssOverride += " " + GanganOnlineWebViewSupport.getGanganOnlineCss(isDarkMode);
