@@ -205,6 +205,11 @@
             android:key="article_mermaid_enabled"
             android:summary="@string/article_enable_mermaid_summary"
             android:title="@string/article_enable_mermaid" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="article_mathjax_enabled"
+            android:summary="@string/article_enable_mathjax_summary"
+            android:title="@string/article_enable_mathjax" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/prefs_opening_links" >
         <ListPreference
