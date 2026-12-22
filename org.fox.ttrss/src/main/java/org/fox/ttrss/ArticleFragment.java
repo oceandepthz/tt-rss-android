@@ -40,6 +40,8 @@ import org.fox.ttrss.util.FanboxWebViewSupport;
 import org.fox.ttrss.util.GanganOnlineWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.GorakuwebWebViewSupport;
+import org.fox.ttrss.util.MathJaxArticleProcessor;
+import org.fox.ttrss.util.MathJaxWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
 import org.fox.ttrss.util.MermaidFullscreenDialog;
 import org.fox.ttrss.util.MermaidWebViewSupport;
@@ -271,6 +273,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = MathJaxWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
                 response = GigaViewerWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
@@ -454,6 +460,14 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         articleContent = mermaidResult.getHtml();
         boolean mermaidActive = mermaidResult.hasMermaid();
 
+        boolean mathJaxPrefEnabled = m_prefs.getBoolean("article_mathjax_enabled", true);
+        MathJaxArticleProcessor.Result mathJaxResult = mathJaxPrefEnabled
+                ? MathJaxArticleProcessor.process(articleContent)
+                : new MathJaxArticleProcessor.Result(articleContent == null ? "" : articleContent, false, false);
+        articleContent = mathJaxResult.getHtml();
+        boolean mathJaxActive = mathJaxResult.hasMath();
+        boolean mathJaxDisplayActive = mathJaxResult.hasDisplayMath();
+
         GigaViewerWebViewSupport.Detection gigaViewerDetection =
                 GigaViewerWebViewSupport.detect(articleContent);
         boolean gigaViewerEpisode = gigaViewerDetection.hasEpisodeMarkup();
@@ -597,10 +611,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean hasRedditEmbed = redditEmbedResult.hasRedditEmbed();
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || mathJaxActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
-        if (mermaidActive || zennGitHubScrollActive) {
+        if (mermaidActive || zennGitHubScrollActive || mathJaxDisplayActive) {
             m_web.addJavascriptInterface(
                     new MermaidJsBridge(m_web, this, mermaidActive),
                     MermaidWebViewSupport.JS_BRIDGE_NAME);
@@ -624,6 +638,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         if (mermaidActive) {
             cssOverride += " " + MermaidWebViewSupport.getMermaidCss();
+        }
+        if (mathJaxActive) {
+            cssOverride += " " + MathJaxWebViewSupport.getMathJaxCss();
         }
         if (gigaViewerEpisode || gigaViewerScrambleActive) {
             cssOverride += " " + GigaViewerWebViewSupport.getGigaViewerCss();
@@ -736,6 +753,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         if (mermaidActive) {
             content.append(MermaidWebViewSupport.buildScriptTags(isDarkMode));
+        }
+        if (mathJaxActive) {
+            content.append(MathJaxWebViewSupport.buildScriptTag());
         }
         if (gigaViewerScrambleActive) {
             content.append(GigaViewerWebViewSupport.buildScriptTag());
