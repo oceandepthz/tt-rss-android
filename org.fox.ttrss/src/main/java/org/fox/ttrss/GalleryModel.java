@@ -14,6 +14,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 
 import org.fox.ttrss.types.GalleryEntry;
+import org.fox.ttrss.util.RefererImageProxyWebViewSupport;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -119,7 +120,8 @@ public class GalleryModel extends AndroidViewModel {
                         }
                     }
                 } else {
-                    String src = elem.attr("abs:src");
+                    String resolvedSrc = RefererImageProxyWebViewSupport.extractPreferredImageUrl(elem);
+                    String src = resolvedSrc != null ? resolvedSrc : elem.attr("abs:src");
 
                     Log.d(TAG, "checking img src=" + src);
 

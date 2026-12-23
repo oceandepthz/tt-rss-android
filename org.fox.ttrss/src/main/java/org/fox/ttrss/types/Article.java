@@ -1,5 +1,6 @@
 package org.fox.ttrss.types;
 
+import org.fox.ttrss.util.RefererImageProxyWebViewSupport;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -85,7 +86,8 @@ public class Article {
     }
 
     public void collectMediaInfo() {
-        if (flavor_image != null && !flavor_image.isEmpty()) {
+        if (flavor_image != null && !flavor_image.isEmpty()
+                && !RefererImageProxyWebViewSupport.PLACEHOLDER_DATA_URI.equals(flavor_image)) {
             flavorImageUri = flavor_image;
 
             flavorImage = new Element("img")
@@ -145,7 +147,8 @@ public class Article {
                             }
                         }
                     } else {
-                        flavorImageUri = flavorImage.attr("src");
+                        String resolvedSrc = RefererImageProxyWebViewSupport.extractPreferredImageUrl(flavorImage);
+                        flavorImageUri = resolvedSrc != null ? resolvedSrc : flavorImage.attr("src");
 
                         if (!flavorImageUri.isEmpty() && flavorImageUri.startsWith("//")) {
                             flavorImageUri = "https:" + flavorImageUri;
