@@ -13,6 +13,8 @@ import com.bumptech.glide.integration.okhttp3.OkHttpUrlLoader;
 import com.bumptech.glide.load.model.GlideUrl;
 import com.bumptech.glide.module.AppGlideModule;
 
+import org.fox.ttrss.util.RefererImageProxyWebViewSupport;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,6 +39,7 @@ public class OkHttpProgressGlideModule extends AppGlideModule {
     @Override
     public void registerComponents(Context context, Glide glide, Registry registry) {
         OkHttpClient client = new OkHttpClient.Builder()
+                .addNetworkInterceptor(RefererImageProxyWebViewSupport.createGlideRefererNetworkInterceptor())
                 .addNetworkInterceptor(createInterceptor(new DispatchingProgressListener()))
                 .build();
 

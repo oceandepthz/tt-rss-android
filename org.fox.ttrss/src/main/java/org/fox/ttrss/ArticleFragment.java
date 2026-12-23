@@ -50,6 +50,7 @@ import org.fox.ttrss.util.NewsdigVideoWebViewSupport;
 import org.fox.ttrss.util.NicoMangaWebViewSupport;
 import org.fox.ttrss.util.NitterWebViewSupport;
 import org.fox.ttrss.util.RedditEmbedWebViewSupport;
+import org.fox.ttrss.util.RefererImageProxyWebViewSupport;
 import org.fox.ttrss.util.ShincomiWebViewSupport;
 import org.fox.ttrss.util.ShogakukanWebViewSupport;
 import org.fox.ttrss.util.SpeakerDeckWebViewSupport;
@@ -86,6 +87,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
     private final AtomicReference<ComicFuzWebViewSupport.Session> m_comicFuzSession = new AtomicReference<>();
     private final AtomicReference<NicoMangaWebViewSupport.Session> m_nicoMangaSession = new AtomicReference<>();
     private final AtomicReference<NewsdigVideoWebViewSupport.Session> m_newsdigVideoSession = new AtomicReference<>();
+    private final AtomicReference<RefererImageProxyWebViewSupport.Session> m_refererImageProxySession = new AtomicReference<>();
     //protected View m_fab;
     protected int m_articleFontSize;
     protected int m_articleSmallFontSize;
@@ -102,13 +104,15 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
             HitTestResult result = ((WebView) v).getHitTestResult();
 
             if (result.getType() == HitTestResult.IMAGE_TYPE || result.getType() == HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                String imageUrl = RefererImageProxyWebViewSupport.resolveOriginalUrl(
+                        m_refererImageProxySession.get(), result.getExtra());
 
-                menu.setHeaderTitle(result.getExtra());
+                menu.setHeaderTitle(imageUrl);
                 getActivity().getMenuInflater().inflate(R.menu.content_gallery_entry, menu);
 
                 /* FIXME I have no idea how to do this correctly ;( */
 
-                m_activity.setLastContentImageHitTestUrl(result.getExtra());
+                m_activity.setLastContentImageHitTestUrl(imageUrl);
 
             } else {
                 menu.setHeaderTitle(m_article.title);
@@ -323,6 +327,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                     return response;
                 }
                 response = ZennGitHubWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
+                response = RefererImageProxyWebViewSupport.interceptRequest(m_refererImageProxySession.get(), request);
                 if (response != null) {
                     return response;
                 }
@@ -612,6 +620,15 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         articleContent = redditEmbedResult.getHtml();
         boolean hasRedditEmbed = redditEmbedResult.hasRedditEmbed();
 
+        // Referer 必須画像は JS 設定 OFF のまま仮想ホスト経由で中継する（internalJsActive には含めない）
+        RefererImageProxyWebViewSupport.ProcessResult refererImageProxyResult =
+                RefererImageProxyWebViewSupport.process(articleContent);
+        articleContent = refererImageProxyResult.getHtml();
+        boolean refererImageProxyActive = refererImageProxyResult.hasProxiedImages();
+        RefererImageProxyWebViewSupport.Session nextRefererImageProxySession = refererImageProxyActive
+                ? RefererImageProxyWebViewSupport.Session.create(refererImageProxyResult)
+                : null;
+
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
         boolean internalJsActive = mermaidActive || mathJaxActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || zennGitHubScrollActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
@@ -744,6 +761,17 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                             URL url = new URL(a.content_url.trim());
                             String strUrl = url.toString().trim();
 
+                            if (RefererImageProxyWebViewSupport.normalizeRefererProxyUrl(strUrl) != null) {
+                                if (nextRefererImageProxySession == null) {
+                                    nextRefererImageProxySession = RefererImageProxyWebViewSupport.Session.createEmpty();
+                                }
+                                String proxiedAttachmentUrl = nextRefererImageProxySession.registerImageUrl(strUrl);
+                                if (proxiedAttachmentUrl != null) {
+                                    strUrl = proxiedAttachmentUrl;
+                                    refererImageProxyActive = true;
+                                }
+                            }
+
                             content.append("<p><img src=\"" + strUrl.replace("\"", "\\\"") + "\"></p>");
                         }
 
@@ -801,6 +829,12 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
 
         content.append("</body></html>");
 
+        RefererImageProxyWebViewSupport.Session prevRefererImageProxySession =
+                m_refererImageProxySession.getAndSet(nextRefererImageProxySession);
+        if (prevRefererImageProxySession != null) {
+            prevRefererImageProxySession.close();
+        }
+
         try {
             String baseUrl = null;
 
@@ -811,7 +845,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 //
             }
 
-            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive) {
+            if (savedInstanceState == null || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || refererImageProxyActive) {
                 m_web.loadDataWithBaseURL(baseUrl, content.toString(), "text/html", "utf-8", null);
             } else {
                 WebBackForwardList rc = m_web.restoreState(savedInstanceState);
@@ -897,6 +931,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         NewsdigVideoWebViewSupport.Session newsdigVideoSession = m_newsdigVideoSession.getAndSet(null);
         if (newsdigVideoSession != null) {
             newsdigVideoSession.close();
+        }
+        RefererImageProxyWebViewSupport.Session refererImageProxySession = m_refererImageProxySession.getAndSet(null);
+        if (refererImageProxySession != null) {
+            refererImageProxySession.close();
         }
 
         super.onDestroyView();

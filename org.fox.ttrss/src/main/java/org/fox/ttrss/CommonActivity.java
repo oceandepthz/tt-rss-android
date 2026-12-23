@@ -50,6 +50,7 @@ import com.bumptech.glide.request.transition.Transition;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
+import org.fox.ttrss.util.RefererImageProxyWebViewSupport;
 import org.fox.ttrss.widget.SmallWidgetProvider;
 import org.fox.ttrss.widget.WidgetUpdateWorker;
 import org.jsoup.Jsoup;
@@ -581,6 +582,9 @@ public class CommonActivity extends AppCompatActivity implements SharedPreferenc
         // the wrong text if an image is used multiple times.
         Document doc = Jsoup.parse(htmlContent);
         Elements es = doc.getElementsByAttributeValue("src", url);
+        if (es.isEmpty()) {
+            es = doc.getElementsByAttributeValue(RefererImageProxyWebViewSupport.PROXY_SRC_ATTR, url);
+        }
         if (!es.isEmpty()) {
             if (es.get(0).hasAttr("title")) {
 
