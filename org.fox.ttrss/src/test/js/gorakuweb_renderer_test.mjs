@@ -174,12 +174,25 @@ function createHarness(fetchImpl, options = {}) {
 			images.push(this);
 		}
 
+		get loading() {
+			return this.getAttribute('loading') || 'auto';
+		}
+
+		set loading(val) {
+			this.setAttribute('loading', val);
+		}
+
 		get src() {
 			return this._src;
 		}
 
 		set src(val) {
 			this._src = val;
+			// 実ブラウザ（Chromium / Android WebView）仕様:
+			// DOM 未接続かつ loading="lazy" の <img> はロード開始せず onload / onerror が発火しない
+			if (!this.parentNode && String(this.getAttribute('loading') || '').toLowerCase() === 'lazy') {
+				return;
+			}
 			if (!options.manualImageLoad) {
 				queueMicrotask(() => {
 					if (typeof this.onload === 'function') {
@@ -380,7 +393,9 @@ test('正常描画: IntersectionObserver・同時上限3・サムネイル/イ�
 	assert.equal(renderedImgs[1].alt, 'ページ 2');
 	assert.equal(renderedImgs[0].getAttribute('width'), '844');
 	assert.equal(renderedImgs[0].getAttribute('height'), '1200');
-	assert.equal(renderedImgs[0].getAttribute('loading'), 'lazy');
+	for (const img of renderedImgs) {
+		assert.notEqual(img.getAttribute('loading'), 'lazy');
+	}
 	assert.equal(h.createdUrls.length, 5);
 	assert.equal(h.revokedUrls.length, 0);
 

@@ -354,7 +354,6 @@
 						img.alt = (page.alt && typeof page.alt === 'string')
 								? page.alt
 								: ('ページ ' + pageNum);
-						img.setAttribute('loading', 'lazy');
 						img.setAttribute('decoding', 'async');
 						if (typeof page.width === 'number' && page.width > 0) {
 							img.setAttribute('width', String(page.width));
