@@ -210,6 +210,11 @@
             android:key="article_mathjax_enabled"
             android:summary="@string/article_enable_mathjax_summary"
             android:title="@string/article_enable_mathjax" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="article_code_highlight_enabled"
+            android:summary="@string/article_enable_code_highlight_summary"
+            android:title="@string/article_enable_code_highlight" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/prefs_opening_links" >
         <ListPreference

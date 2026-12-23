@@ -2,6 +2,8 @@ package org.fox.ttrss;
 
 import android.annotation.SuppressLint;
 import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -34,6 +36,7 @@ import org.fox.ttrss.util.AndFactoryWebViewSupport;
 import org.fox.ttrss.util.ArticleImageWebViewSupport;
 import org.fox.ttrss.util.ArticleVideoWebChromeClient;
 import org.fox.ttrss.util.ArticleVideoWebViewSupport;
+import org.fox.ttrss.util.CodeBlockWebViewSupport;
 import org.fox.ttrss.util.ComicFuzWebViewSupport;
 import org.fox.ttrss.util.ComiciWebViewSupport;
 import org.fox.ttrss.util.DocswellWebViewSupport;
@@ -330,6 +333,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = CodeBlockWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
                 response = RefererImageProxyWebViewSupport.interceptRequest(m_refererImageProxySession.get(), request);
                 if (response != null) {
                     return response;
@@ -392,11 +399,13 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         private final WeakReference<WebView> webViewRef;
         private final WeakReference<ArticleFragment> fragmentRef;
         private final boolean fullscreenEnabled;
+        private final boolean codeCopyEnabled;
 
-        MermaidJsBridge(WebView webView, ArticleFragment fragment, boolean fullscreenEnabled) {
+        MermaidJsBridge(WebView webView, ArticleFragment fragment, boolean fullscreenEnabled, boolean codeCopyEnabled) {
             this.webViewRef = new WeakReference<>(webView);
             this.fragmentRef = new WeakReference<>(fragment);
             this.fullscreenEnabled = fullscreenEnabled;
+            this.codeCopyEnabled = codeCopyEnabled;
         }
 
         @JavascriptInterface
@@ -426,6 +435,31 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                     }
                 });
             }
+        }
+
+        @JavascriptInterface
+        public boolean copyCodeText(String text) {
+            if (!codeCopyEnabled
+                    || text == null
+                    || text.isEmpty()
+                    || text.length() > CodeBlockWebViewSupport.MAX_CLIPBOARD_TEXT_LENGTH) {
+                return false;
+            }
+            WebView webView = webViewRef.get();
+            if (webView == null) {
+                return false;
+            }
+            Context appContext = webView.getContext().getApplicationContext();
+            return webView.post(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) appContext.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("code", text));
+                    }
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Failed to copy code text to clipboard", e);
+                }
+            });
         }
     }
 
@@ -615,6 +649,13 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         boolean hasZennGitHub = zennGitHubResult.hasZennGitHub();
         boolean zennGitHubScrollActive = zennGitHubResult.hasScrollableCode();
 
+        boolean codeHighlightPrefEnabled = m_prefs.getBoolean("article_code_highlight_enabled", true);
+        CodeBlockWebViewSupport.Detection codeBlockDetection = codeHighlightPrefEnabled
+                ? CodeBlockWebViewSupport.detect(articleContent)
+                : CodeBlockWebViewSupport.Detection.empty();
+        boolean codeBlockActive = codeBlockDetection.hasAnyCode();
+        boolean codeBlockHasBlock = codeBlockDetection.hasCodeBlock();
+
         RedditEmbedWebViewSupport.Result redditEmbedResult =
                 RedditEmbedWebViewSupport.process(articleContent);
         articleContent = redditEmbedResult.getHtml();
@@ -630,12 +671,12 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 : null;
 
         boolean userJsEnabled = m_prefs.getBoolean("article_javascript_enabled", false);
-        boolean internalJsActive = mermaidActive || mathJaxActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || zennGitHubScrollActive;
+        boolean internalJsActive = mermaidActive || mathJaxActive || gigaViewerScrambleActive || ynjnScrambleActive || comiciActive || andFactoryActive || yanmagaActive || shogakukanActive || gorakuwebActive || comicFuzActive || nicoMangaActive || newsdigVideoActive || yahooVideoActive || zennGitHubScrollActive || codeBlockActive;
         ws.setJavaScriptEnabled(userJsEnabled || internalJsActive);
 
-        if (mermaidActive || zennGitHubScrollActive || mathJaxDisplayActive) {
+        if (mermaidActive || zennGitHubScrollActive || mathJaxDisplayActive || codeBlockHasBlock) {
             m_web.addJavascriptInterface(
-                    new MermaidJsBridge(m_web, this, mermaidActive),
+                    new MermaidJsBridge(m_web, this, mermaidActive, codeBlockHasBlock),
                     MermaidWebViewSupport.JS_BRIDGE_NAME);
         } else {
             m_web.removeJavascriptInterface(MermaidWebViewSupport.JS_BRIDGE_NAME);
@@ -702,6 +743,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasZennGitHub) {
             cssOverride += " " + ZennGitHubWebViewSupport.getZennGitHubCss(isDarkMode);
+        }
+        if (codeBlockActive) {
+            cssOverride += " " + CodeBlockWebViewSupport.getCodeBlockCss(isDarkMode);
         }
         if (hasFanboxPost) {
             cssOverride += " " + FanboxWebViewSupport.getFanboxCss(isDarkMode);
@@ -825,6 +869,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (zennGitHubScrollActive) {
             content.append(ZennGitHubWebViewSupport.buildScriptTag());
+        }
+        if (codeBlockActive) {
+            content.append(CodeBlockWebViewSupport.buildScriptTag(isDarkMode));
         }
 
         content.append("</body></html>");

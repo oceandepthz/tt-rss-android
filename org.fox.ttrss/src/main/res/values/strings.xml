@@ -324,6 +324,8 @@
     <string name="article_enable_mermaid_summary">Render Mermaid code blocks and embeds as diagrams</string>
     <string name="article_enable_mathjax">Render MathJax formulas</string>
     <string name="article_enable_mathjax_summary">Render LaTeX math formulas in articles as SVG</string>
+    <string name="article_enable_code_highlight">Highlight code blocks</string>
+    <string name="article_enable_code_highlight_summary">Format code blocks with syntax highlighting and line numbers</string>
     <string name="mermaid_viewer_title">Mermaid diagram</string>
     <string name="mermaid_viewer_reset">Reset zoom</string>
     <string name="prefs_backup">Backup</string>
