@@ -184,12 +184,25 @@ function createHarness(options = {}) {
 			imageInstances.push(this);
 		}
 
+		get loading() {
+			return this.getAttribute('loading') || 'auto';
+		}
+
+		set loading(val) {
+			this.setAttribute('loading', val);
+		}
+
 		get src() {
 			return this._src;
 		}
 
 		set src(val) {
 			this._src = val;
+			// 実ブラウザ（Chromium / Android WebView）仕様:
+			// DOM 未接続かつ loading="lazy" の <img> はロード開始せず onload / onerror が発火しない
+			if (!this.parentNode && String(this.getAttribute('loading') || '').toLowerCase() === 'lazy') {
+				return;
+			}
 			if (options.onImageSrc) {
 				options.onImageSrc(this, val);
 			} else if (this.onload) {
@@ -413,6 +426,9 @@ test('IntersectionObserver 遅延読込・最大 3 並列制限・描画・pageh
 	assert.equal(imgs[0].alt, 'ページ 1');
 	assert.equal(imgs[0].getAttribute('width'), '800');
 	assert.equal(imgs[0].getAttribute('height'), '1200');
+	for (const img of imgs) {
+		assert.notEqual(img.getAttribute('loading'), 'lazy');
+	}
 	assert.equal(findAllByClass(viewer, 'fm-comicfuz-fallback-link').length, 1);
 
 	h.dispatchPagehide();

@@ -166,12 +166,25 @@ function createHarness(options = {}) {
 			this.onerror = null;
 		}
 
+		get loading() {
+			return this.getAttribute('loading') || 'auto';
+		}
+
+		set loading(val) {
+			this.setAttribute('loading', val);
+		}
+
 		get src() {
 			return this._src;
 		}
 
 		set src(val) {
 			this._src = val;
+			// 実ブラウザ（Chromium / Android WebView）仕様:
+			// DOM 未接続かつ loading="lazy" の <img> はロード開始せず onload / onerror が発火しない
+			if (!this.parentNode && String(this.getAttribute('loading') || '').toLowerCase() === 'lazy') {
+				return;
+			}
 			if (this.onload) {
 				setImmediate(() => this.onload());
 			}
@@ -393,6 +406,9 @@ test('IntersectionObserver 遅延読込・最大 3 並列制限・描画・pageh
 	assert.equal(imgs[0].alt, 'ページ 1');
 	assert.equal(imgs[0].getAttribute('width'), '800');
 	assert.equal(imgs[0].getAttribute('height'), '1200');
+	for (const img of imgs) {
+		assert.notEqual(img.getAttribute('loading'), 'lazy');
+	}
 	const links = findAllByClass(viewer, 'fm-nicomanga-fallback-link');
 	assert.equal(links.length, 1);
 	assert.equal(links[0].children[0].textContent, 'ニコニコ漫画で読む');
