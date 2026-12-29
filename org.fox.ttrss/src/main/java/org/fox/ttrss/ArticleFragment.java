@@ -40,6 +40,7 @@ import org.fox.ttrss.util.CodeBlockWebViewSupport;
 import org.fox.ttrss.util.ComicFuzWebViewSupport;
 import org.fox.ttrss.util.ComiciWebViewSupport;
 import org.fox.ttrss.util.DocswellWebViewSupport;
+import org.fox.ttrss.util.EmbedIframeWebViewSupport;
 import org.fox.ttrss.util.FanboxWebViewSupport;
 import org.fox.ttrss.util.GanganOnlineWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
@@ -661,6 +662,8 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         articleContent = redditEmbedResult.getHtml();
         boolean hasRedditEmbed = redditEmbedResult.hasRedditEmbed();
 
+        boolean hasEmbedIframe = EmbedIframeWebViewSupport.hasEmbedIframe(articleContent);
+
         // Referer 必須画像は JS 設定 OFF のまま仮想ホスト経由で中継する（internalJsActive には含めない）
         RefererImageProxyWebViewSupport.ProcessResult refererImageProxyResult =
                 RefererImageProxyWebViewSupport.process(articleContent);
@@ -764,6 +767,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasRedditEmbed) {
             cssOverride += " " + RedditEmbedWebViewSupport.getRedditEmbedCss(isDarkMode);
+        }
+        if (hasEmbedIframe) {
+            cssOverride += " " + EmbedIframeWebViewSupport.getEmbedIframeCss();
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
