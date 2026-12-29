@@ -56,6 +56,7 @@ import org.fox.ttrss.util.RedditEmbedWebViewSupport;
 import org.fox.ttrss.util.RefererImageProxyWebViewSupport;
 import org.fox.ttrss.util.ShincomiWebViewSupport;
 import org.fox.ttrss.util.ShogakukanWebViewSupport;
+import org.fox.ttrss.util.SiteSpecificCssWebViewSupport;
 import org.fox.ttrss.util.SpeakerDeckWebViewSupport;
 import org.fox.ttrss.util.YahooVideoWebViewSupport;
 import org.fox.ttrss.util.YanmagaWebViewSupport;
@@ -661,6 +662,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         articleContent = redditEmbedResult.getHtml();
         boolean hasRedditEmbed = redditEmbedResult.hasRedditEmbed();
 
+        // 主要・個別サイトの移行スタイルは JS 設定 OFF のままオンデマンド注入する（internalJsActive には含めない）
+        SiteSpecificCssWebViewSupport.Detection siteSpecificCssDetection =
+                SiteSpecificCssWebViewSupport.detect(articleContent);
+
         // Referer 必須画像は JS 設定 OFF のまま仮想ホスト経由で中継する（internalJsActive には含めない）
         RefererImageProxyWebViewSupport.ProcessResult refererImageProxyResult =
                 RefererImageProxyWebViewSupport.process(articleContent);
@@ -764,6 +769,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasRedditEmbed) {
             cssOverride += " " + RedditEmbedWebViewSupport.getRedditEmbedCss(isDarkMode);
+        }
+        if (siteSpecificCssDetection.hasAny()) {
+            cssOverride += " " + SiteSpecificCssWebViewSupport.buildCss(siteSpecificCssDetection, isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
