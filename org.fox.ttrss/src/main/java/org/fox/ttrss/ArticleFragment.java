@@ -40,6 +40,7 @@ import org.fox.ttrss.util.CodeBlockWebViewSupport;
 import org.fox.ttrss.util.ComicFuzWebViewSupport;
 import org.fox.ttrss.util.ComiciWebViewSupport;
 import org.fox.ttrss.util.DocswellWebViewSupport;
+import org.fox.ttrss.util.EmbedIframeWebViewSupport;
 import org.fox.ttrss.util.FanboxWebViewSupport;
 import org.fox.ttrss.util.GanganOnlineWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
@@ -662,6 +663,8 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         articleContent = redditEmbedResult.getHtml();
         boolean hasRedditEmbed = redditEmbedResult.hasRedditEmbed();
 
+        boolean hasEmbedIframe = EmbedIframeWebViewSupport.hasEmbedIframe(articleContent);
+
         // 主要・個別サイトの移行スタイルは JS 設定 OFF のままオンデマンド注入する（internalJsActive には含めない）
         SiteSpecificCssWebViewSupport.Detection siteSpecificCssDetection =
                 SiteSpecificCssWebViewSupport.detect(articleContent);
@@ -769,6 +772,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasRedditEmbed) {
             cssOverride += " " + RedditEmbedWebViewSupport.getRedditEmbedCss(isDarkMode);
+        }
+        if (hasEmbedIframe) {
+            cssOverride += " " + EmbedIframeWebViewSupport.getEmbedIframeCss();
         }
         if (siteSpecificCssDetection.hasAny()) {
             cssOverride += " " + SiteSpecificCssWebViewSupport.buildCss(siteSpecificCssDetection, isDarkMode);
