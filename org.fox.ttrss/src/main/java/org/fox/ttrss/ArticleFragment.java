@@ -60,6 +60,7 @@ import org.fox.ttrss.util.ShogakukanWebViewSupport;
 import org.fox.ttrss.util.SiteSpecificCssWebViewSupport;
 import org.fox.ttrss.util.SiteSvgCleanupWebViewSupport;
 import org.fox.ttrss.util.SpeakerDeckWebViewSupport;
+import org.fox.ttrss.util.TweetEmbedWebViewSupport;
 import org.fox.ttrss.util.YahooVideoWebViewSupport;
 import org.fox.ttrss.util.YanmagaWebViewSupport;
 import org.fox.ttrss.util.YnjnWebViewSupport;
@@ -663,6 +664,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 RedditEmbedWebViewSupport.process(articleContent);
         articleContent = redditEmbedResult.getHtml();
         boolean hasRedditEmbed = redditEmbedResult.hasRedditEmbed();
+        boolean hasTweetEmbed = TweetEmbedWebViewSupport.hasTweetEmbed(articleContent);
 
         boolean hasEmbedIframe = EmbedIframeWebViewSupport.hasEmbedIframe(articleContent);
 
@@ -775,6 +777,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (hasRedditEmbed) {
             cssOverride += " " + RedditEmbedWebViewSupport.getRedditEmbedCss(isDarkMode);
+        }
+        if (hasTweetEmbed) {
+            cssOverride += " " + TweetEmbedWebViewSupport.getTweetEmbedCss(isDarkMode);
         }
         if (hasEmbedIframe) {
             cssOverride += " " + EmbedIframeWebViewSupport.getEmbedIframeCss();
