@@ -45,6 +45,7 @@ import org.fox.ttrss.util.FanboxWebViewSupport;
 import org.fox.ttrss.util.GanganOnlineWebViewSupport;
 import org.fox.ttrss.util.GigaViewerWebViewSupport;
 import org.fox.ttrss.util.GorakuwebWebViewSupport;
+import org.fox.ttrss.util.HatebuWebViewSupport;
 import org.fox.ttrss.util.MathJaxArticleProcessor;
 import org.fox.ttrss.util.MathJaxWebViewSupport;
 import org.fox.ttrss.util.MermaidArticleProcessor;
@@ -673,6 +674,8 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 SiteSpecificCssWebViewSupport.detect(articleContent);
         SiteSvgCleanupWebViewSupport.Detection siteSvgCleanupDetection =
                 SiteSvgCleanupWebViewSupport.detect(articleContent);
+        HatebuWebViewSupport.Detection hatebuDetection =
+                HatebuWebViewSupport.detect(articleContent);
 
         // Referer 必須画像は JS 設定 OFF のまま仮想ホスト経由で中継する（internalJsActive には含めない）
         RefererImageProxyWebViewSupport.ProcessResult refererImageProxyResult =
@@ -789,6 +792,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (siteSvgCleanupDetection.hasAny()) {
             cssOverride += " " + SiteSvgCleanupWebViewSupport.getCss(siteSvgCleanupDetection, isDarkMode);
+        }
+        if (hatebuDetection.hasAny()) {
+            cssOverride += " " + HatebuWebViewSupport.buildCss(hatebuDetection, isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
