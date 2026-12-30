@@ -59,6 +59,7 @@ import org.fox.ttrss.util.ShincomiWebViewSupport;
 import org.fox.ttrss.util.ShogakukanWebViewSupport;
 import org.fox.ttrss.util.SiteSpecificCssWebViewSupport;
 import org.fox.ttrss.util.SiteSvgCleanupWebViewSupport;
+import org.fox.ttrss.util.SocialAndLinkCardWebViewSupport;
 import org.fox.ttrss.util.SpeakerDeckWebViewSupport;
 import org.fox.ttrss.util.TweetEmbedWebViewSupport;
 import org.fox.ttrss.util.YahooVideoWebViewSupport;
@@ -673,6 +674,8 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 SiteSpecificCssWebViewSupport.detect(articleContent);
         SiteSvgCleanupWebViewSupport.Detection siteSvgCleanupDetection =
                 SiteSvgCleanupWebViewSupport.detect(articleContent);
+        SocialAndLinkCardWebViewSupport.Detection socialAndLinkCardDetection =
+                SocialAndLinkCardWebViewSupport.detect(articleContent);
 
         // Referer 必須画像は JS 設定 OFF のまま仮想ホスト経由で中継する（internalJsActive には含めない）
         RefererImageProxyWebViewSupport.ProcessResult refererImageProxyResult =
@@ -789,6 +792,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (siteSvgCleanupDetection.hasAny()) {
             cssOverride += " " + SiteSvgCleanupWebViewSupport.getCss(siteSvgCleanupDetection, isDarkMode);
+        }
+        if (socialAndLinkCardDetection.hasAny()) {
+            cssOverride += " " + SocialAndLinkCardWebViewSupport.getCss(socialAndLinkCardDetection, isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
