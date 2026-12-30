@@ -64,6 +64,7 @@ import org.fox.ttrss.util.TweetEmbedWebViewSupport;
 import org.fox.ttrss.util.YahooVideoWebViewSupport;
 import org.fox.ttrss.util.YanmagaWebViewSupport;
 import org.fox.ttrss.util.YnjnWebViewSupport;
+import org.fox.ttrss.util.ZennArticleWebViewSupport;
 import org.fox.ttrss.util.ZennGitHubWebViewSupport;
 
 import java.lang.ref.WeakReference;
@@ -673,6 +674,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 SiteSpecificCssWebViewSupport.detect(articleContent);
         SiteSvgCleanupWebViewSupport.Detection siteSvgCleanupDetection =
                 SiteSvgCleanupWebViewSupport.detect(articleContent);
+        // Zenn 記事のトピックタグ・Publication ヘッダ・著者カードは JS 設定 OFF のままオンデマンド注入する（internalJsActive には含めない）
+        ZennArticleWebViewSupport.Detection zennArticleDetection =
+                ZennArticleWebViewSupport.detect(articleContent);
 
         // Referer 必須画像は JS 設定 OFF のまま仮想ホスト経由で中継する（internalJsActive には含めない）
         RefererImageProxyWebViewSupport.ProcessResult refererImageProxyResult =
@@ -789,6 +793,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (siteSvgCleanupDetection.hasAny()) {
             cssOverride += " " + SiteSvgCleanupWebViewSupport.getCss(siteSvgCleanupDetection, isDarkMode);
+        }
+        if (zennArticleDetection.hasAny()) {
+            cssOverride += " " + ZennArticleWebViewSupport.buildCss(zennArticleDetection, isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
