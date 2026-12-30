@@ -342,6 +342,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 if (response != null) {
                     return response;
                 }
+                response = NitterWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
                 response = RefererImageProxyWebViewSupport.interceptRequest(m_refererImageProxySession.get(), request);
                 if (response != null) {
                     return response;
@@ -641,7 +645,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
         boolean hasVideo = videoResult.hasVideo();
-        boolean hasNitterVerifiedBadge = NitterWebViewSupport.hasVerifiedBadge(articleContent);
+        boolean hasNitterContent = NitterWebViewSupport.hasNitterContent(articleContent);
         boolean hasFanboxPost = FanboxWebViewSupport.hasFanboxPost(articleContent);
         boolean hasSpeakerDeck = SpeakerDeckWebViewSupport.hasSpeakerDeck(articleContent);
         boolean hasDocswell = DocswellWebViewSupport.hasDocswellDeck(articleContent);
@@ -755,8 +759,8 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
         }
-        if (hasNitterVerifiedBadge) {
-            cssOverride += " " + NitterWebViewSupport.getVerifiedBadgeCss();
+        if (hasNitterContent) {
+            cssOverride += " " + NitterWebViewSupport.getNitterCss();
         }
         if (hasZennGitHub) {
             cssOverride += " " + ZennGitHubWebViewSupport.getZennGitHubCss(isDarkMode);
