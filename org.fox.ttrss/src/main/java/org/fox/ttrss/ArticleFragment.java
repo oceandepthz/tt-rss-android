@@ -65,6 +65,7 @@ import org.fox.ttrss.util.TweetEmbedWebViewSupport;
 import org.fox.ttrss.util.YahooVideoWebViewSupport;
 import org.fox.ttrss.util.YanmagaWebViewSupport;
 import org.fox.ttrss.util.YnjnWebViewSupport;
+import org.fox.ttrss.util.ZennArticleWebViewSupport;
 import org.fox.ttrss.util.ZennGitHubWebViewSupport;
 
 import java.lang.ref.WeakReference;
@@ -339,6 +340,10 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                     return response;
                 }
                 response = CodeBlockWebViewSupport.interceptRequest(appContext, request);
+                if (response != null) {
+                    return response;
+                }
+                response = NitterWebViewSupport.interceptRequest(appContext, request);
                 if (response != null) {
                     return response;
                 }
@@ -641,7 +646,7 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 ArticleVideoWebViewSupport.process(articleContent);
         articleContent = videoResult.getHtml();
         boolean hasVideo = videoResult.hasVideo();
-        boolean hasNitterVerifiedBadge = NitterWebViewSupport.hasVerifiedBadge(articleContent);
+        boolean hasNitterContent = NitterWebViewSupport.hasNitterContent(articleContent);
         boolean hasFanboxPost = FanboxWebViewSupport.hasFanboxPost(articleContent);
         boolean hasSpeakerDeck = SpeakerDeckWebViewSupport.hasSpeakerDeck(articleContent);
         boolean hasDocswell = DocswellWebViewSupport.hasDocswellDeck(articleContent);
@@ -676,6 +681,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
                 SiteSvgCleanupWebViewSupport.detect(articleContent);
         SocialAndLinkCardWebViewSupport.Detection socialAndLinkCardDetection =
                 SocialAndLinkCardWebViewSupport.detect(articleContent);
+        // Zenn 記事のトピックタグ・Publication ヘッダ・著者カードは JS 設定 OFF のままオンデマンド注入する（internalJsActive には含めない）
+        ZennArticleWebViewSupport.Detection zennArticleDetection =
+                ZennArticleWebViewSupport.detect(articleContent);
 
         // Referer 必須画像は JS 設定 OFF のまま仮想ホスト経由で中継する（internalJsActive には含めない）
         RefererImageProxyWebViewSupport.ProcessResult refererImageProxyResult =
@@ -754,8 +762,8 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         if (hasVideo) {
             cssOverride += " " + ArticleVideoWebViewSupport.getVideoCss();
         }
-        if (hasNitterVerifiedBadge) {
-            cssOverride += " " + NitterWebViewSupport.getVerifiedBadgeCss();
+        if (hasNitterContent) {
+            cssOverride += " " + NitterWebViewSupport.getNitterCss();
         }
         if (hasZennGitHub) {
             cssOverride += " " + ZennGitHubWebViewSupport.getZennGitHubCss(isDarkMode);
@@ -795,6 +803,9 @@ public class ArticleFragment extends androidx.fragment.app.Fragment {
         }
         if (socialAndLinkCardDetection.hasAny()) {
             cssOverride += " " + SocialAndLinkCardWebViewSupport.getCss(socialAndLinkCardDetection, isDarkMode);
+        }
+        if (zennArticleDetection.hasAny()) {
+            cssOverride += " " + ZennArticleWebViewSupport.buildCss(zennArticleDetection, isDarkMode);
         }
 
         ws.setDefaultFontSize(m_articleFontSize);
